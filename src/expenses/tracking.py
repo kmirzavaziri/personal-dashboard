@@ -248,6 +248,9 @@ class Tracker:
     def _anchor(self, line: BudgetLine, periods: list[Period], cycle: int) -> int:
         if cycle == 1:
             return 0
+        scheduled = [index for index, candidate in enumerate(periods) if self._due_in(line, candidate)]
+        if scheduled:
+            return scheduled[-1]
         pieces = self.by_line.get(line.key, [])
         paid = [index for index, candidate in enumerate(periods)
                 if any(candidate.start <= piece.at < candidate.end for piece in pieces)]
@@ -271,12 +274,17 @@ class Tracker:
 
     def _bill(self, status: LineStatus, line: BudgetLine, period: Period, history: list[datetime]) -> None:
         cost = line.cost_aed * line.times
-        before = max((at for at in history if at < period.start), default=None)
-        due = line.frequency.cycle_months == 1 or before is None or _add_months(before, line.frequency.cycle_months) < period.end
+        cycle = line.frequency.cycle_months
+        if line.first_due:
+            due = self._due_in(line, period) is not None
+            status.next_due = self._due_from(line, period.start)
+        else:
+            before = max((at for at in history if at < period.start), default=None)
+            due = cycle == 1 or before is None or _add_months(before, cycle) < period.end
+            if status.last_paid:
+                status.next_due = _add_months(status.last_paid, cycle)
         status.budget = cost if due or status.spent else 0.0
         status.expected = status.budget
-        if status.last_paid:
-            status.next_due = _add_months(status.last_paid, line.frequency.cycle_months)
         if not status.budget:
             status.state = 'not due'
         elif status.spent > status.budget + 1:
@@ -287,6 +295,20 @@ class Tracker:
             status.state = 'part paid'
         else:
             status.state = 'due'
+
+    def _due_from(self, line: BudgetLine, start: datetime) -> datetime:
+        first = _day_start(self.ledger.clock, line.first_due)
+        due, count = first, 0
+        while due < start:
+            count += 1
+            due = _add_months(first, count * line.frequency.cycle_months)
+        return due
+
+    def _due_in(self, line: BudgetLine, period: Period) -> datetime | None:
+        if not line.first_due:
+            return None
+        due = self._due_from(line, period.start)
+        return due if due < period.end else None
 
     def _elapsed_share(self, line: BudgetLine, period: Period, now: datetime) -> float:
         if line.frequency is not Frequency.WORKDAY:

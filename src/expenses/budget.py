@@ -1,3 +1,4 @@
+from datetime import date
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
@@ -77,6 +78,7 @@ class BudgetLine(BaseModel):
     hours: list[int] = []
     absorbs: list[str] = []
     bill: bool = False
+    first_due: date | None = None
     notes: str = ''
     items: list[Item] = []
 
