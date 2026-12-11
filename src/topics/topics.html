@@ -4,8 +4,8 @@
 {% block heading %}Whiteboard{% endblock %}
 
 {% block extra_css %}
-  .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.9rem; align-items: start; margin-top: 0.9rem; }
-  .topic { padding: 0.9rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .board { columns: 250px; column-gap: 0.9rem; margin-top: 0.9rem; }
+  .topic { break-inside: avoid; margin-bottom: 0.9rem; padding: 0.9rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
   .topic h2 { margin: 0 0 0.5rem; font-size: 1.15rem; color: var(--strong); }
   .group + .group { margin-top: 0.75rem; }
   .group h3 { margin: 0 0 0.3rem; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -13,8 +13,6 @@
   .card { display: flex; align-items: baseline; gap: 0.55rem; padding: 0.2rem 0; color: var(--strong); }
   .dot { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; border: 2px solid var(--muted); transform: translateY(-0.05rem); }
   .card.next .dot { border-color: var(--accent); background: var(--accent); }
-  .card.done { color: var(--muted); text-decoration: line-through; }
-  .card.done .dot { border-color: var(--muted); background: var(--muted); }
   .card.idea .dot { border-style: dashed; }
   .card-title { flex: 1; }
   .when { flex: none; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -45,6 +43,5 @@
   <span class="card next"><span class="dot"></span>To pick</span>
   <span class="card backlog"><span class="dot"></span>Backlog</span>
   <span class="card idea"><span class="dot"></span>Not a task</span>
-  <span class="card done"><span class="dot"></span>Done</span>
 </div>
 {% endblock %}
