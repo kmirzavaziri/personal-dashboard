@@ -22,6 +22,7 @@ _PAGES = {
     'calendar': 'agenda.view',
     'training': 'training.view',
     'checklists': 'checklists.view',
+    'topics': 'topics.view',
 }
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help='Personal dashboard CLI')
