@@ -1,0 +1,13 @@
+# side-project
+key: side-project
+area: growth
+name: Side project
+order: 10
+tasks:
+- {id: spec, title: Write the spec, estimate: 6}
+subs:
+- key: blog
+  name: Blog
+  tasks:
+  - {id: post-1, title: First post}
+  - {id: post-2, title: Second post}

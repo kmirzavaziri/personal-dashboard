@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Plan{% endblock %}
+{% block heading %}Plan{% endblock %}
+{% block max_width %}1180px{% endblock %}
+
+
+
+{% macro task_card(item) -%}
+<button type="button" class="card row-layout tone-{{ item.tone }}{{ ' is-done' if item.done else '' }}" data-task="{{ item.task }}" data-epic="{{ item.epic }}" data-objective="{{ item.objective }}">
+  <span class="card-edge"></span>
+  <span class="card-main"><span class="card-body"><span class="card-title">{{ item.title }}</span></span>{% if item.footer %}<span class="card-foot">{{ item.footer }}</span>{% endif %}</span>
+</button>
+{%- endmacro %}
+
+{% macro areas_view(blocks, faded=False) -%}
+<div class="plan-columns{{ ' faded' if faded else '' }}">
+  {% for a in blocks %}
+  <div class="tone-{{ AREA_TONE[a.key] }}">
+    <h2 class="plan-h2 plan-sticky-2"><span class="dot"></span>{{ a.label }}</h2>
+    {% for e in a.epics %}
+    <div class="plan-block">
+      <h3 class="plan-h3">{{ e.name }}</h3>
+      <div class="plan-group">
+        {% for g in e.groups %}
+        {% if g.name %}
+        <div class="plan-block">
+          <h4 class="plan-h4">{{ g.name }}</h4>
+          <ul class="plan-list plan-group">{% for t in g.tasks %}<li data-task="{{ t.ref }}">{{ t.title }}</li>{% endfor %}</ul>
+        </div>
+        {% else %}
+        <ul class="plan-list">{% for t in g.tasks %}<li data-task="{{ t.ref }}">{{ t.title }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    {% if a.routines %}
+    <ul class="plan-list">{% for r in a.routines %}<li data-routine="{{ r.key }}" data-day="{{ plan.today.isoformat() }}" data-day-label="{{ plan.today.strftime('%a %d') }}">{{ r.title }} <span class="faint small nowrap">{{ r.when }}</span></li>{% endfor %}</ul>
+    {% endif %}
+    {% if not a.epics and not a.routines %}<div class="faint small">—</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+<nav role="tablist" data-tabs="plan" data-route="/plan">
+  <button role="tab" data-tab="days">Days</button>
+  <button role="tab" data-tab="okrs">OKRs</button>
+  <button role="tab" data-tab="epics">Epics</button>
+</nav>
+
+<div role="tabpanel" data-tabs="plan" data-tab="days" hidden>
+  <div class="toolbar end">
+    <select id="plan-filter-epic" class="input-quiet tone" aria-label="Filter by epic">
+      <option value="" data-tone="var(--faint)">All epics</option>{% for key, label, tone in filters.epics %}<option value="{{ key }}" data-tone="{{ tone }}">{{ label }}</option>{% endfor %}
+    </select>
+    <select id="plan-filter-objective" class="input-quiet tone" aria-label="Filter by objective">
+      <option value="" data-tone="var(--faint)">All objectives</option>{% for key, label, tone in filters.objectives %}<option value="{{ key }}" data-tone="{{ tone }}">{{ label }}</option>{% endfor %}
+    </select>
+    <label class="toggle"><input type="checkbox" id="plan-show-done"><span class="toggle-track" aria-hidden="true"></span>Show done</label>
+  </div>
+  <div class="plan-days">
+    <div class="plan-hd caps"></div><div class="plan-hd caps"></div><div class="plan-hd caps">Focus</div><div class="plan-hd caps">Side</div><div class="plan-hd caps c3">Routine</div>
+    {% if missed %}
+    <div class="plan-mon" style="grid-row: 2"></div>
+    <div class="plan-day" style="grid-row: 2"><span class="plan-daytag"><b style="color: var(--strong)">Missed</b></span></div>
+    <div class="plan-cell" style="grid-row: 2; grid-column: 3">{% for i in missed.focus %}{{ task_card(i) }}{% endfor %}</div>
+    <div class="plan-cell" style="grid-row: 2; grid-column: 4">{% for i in missed.side %}{{ task_card(i) }}{% endfor %}</div>
+    <div class="plan-cell c3" style="grid-row: 2; grid-column: 5"></div>
+    {% endif %}
+    {% for m in months %}<div class="plan-mon" style="grid-row: {{ m.row }} / span {{ m.span }}"><span class="caps">{{ m.label }}</span></div>{% endfor %}
+    {% for d in days %}
+    <div class="plan-day" style="grid-row: {{ d.row }}"><span class="plan-daytag{{ ' now' if d.today else '' }}"><b>{{ d.day.strftime('%a') }}</b> <span class="plan-date">{{ '%02d' % d.day.day }}</span></span></div>
+    <div class="plan-cell" style="grid-row: {{ d.row }}; grid-column: 3">{% for i in d.focus %}{{ task_card(i) }}{% endfor %}</div>
+    <div class="plan-cell" style="grid-row: {{ d.row }}; grid-column: 4">{% for i in d.side %}{{ task_card(i) }}{% endfor %}</div>
+    <div class="plan-cell c3" style="grid-row: {{ d.row }}; grid-column: 5">{% for i in d.routine %}
+      <button type="button" class="plan-routine tone-{{ AREA_TONE[i.area] }}{{ ' is-done' if i.done else '' }}" data-routine="{{ i.routine }}" data-day="{{ d.day.isoformat() }}" data-day-label="{{ d.day.strftime('%a %d') }}"><span class="grow">{{ i.title }}</span><span class="meta">{{ i.slot }}</span></button>
+    {% endfor %}</div>
+    {% endfor %}
+  </div>
+</div>
+
+<div role="tabpanel" data-tabs="plan" data-tab="epics" hidden>
+  {% for sec in sections %}
+  {% if not loop.first %}<hr class="divider">{% endif %}
+  <div class="plan-sec">
+    <h2 class="caps plan-section plan-sticky-1">{{ sec.label }}</h2>
+    {{ areas_view(sec.areas, faded=sec.key == 'done') }}
+  </div>
+  {% endfor %}
+</div>
+
+<div role="tabpanel" data-tabs="plan" data-tab="okrs" hidden>
+  {% if quarter %}
+  <div class="plan-columns">
+    {% for o in quarter %}
+    <div class="tone-{{ OBJ_TONE[(o.badge.objective - 1) % OBJ_TONE|length] }}">
+      <h2 class="plan-h2 plan-sticky-1"><span class="dot"></span><span class="grow"><b>{{ o.key }}.</b> <span class="regular">{{ o.name }}</span></span><span class="plan-count" data-tip="{{ o.badge.progress.tip }}">{{ o.badge.progress.done|int }}/{{ o.badge.progress.total|int }}</span></h2>
+      {% for k in o.krs %}
+      <div class="plan-block">
+        <h3 class="plan-h3"><span class="grow"><b>{{ k.badge.label }}</b> <span class="regular">{{ k.label }}</span>{% if k.deadline %} <span class="faint small nowrap">· {{ k.deadline.strftime('%b %-d') }}</span>{% endif %}</span><span class="plan-count" data-tip="{{ k.badge.progress.tip }}">{{ k.badge.progress.done|int }}/{{ k.badge.progress.total|int }}</span></h3>
+        <ul class="plan-list plan-group">
+          {% for t in k.tasks %}<li data-task="{{ t.ref }}"{% if t.done %} class="done"{% endif %}>{{ t.title }}</li>{% else %}<li class="faint">No tasks yet</li>{% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<div class="empty">—</div>{% endif %}
+</div>
+
+
+<dialog class="modal plan-modal" id="plan-modal" aria-labelledby="pm-title">
+  <div class="modal-head"><h2 id="pm-title"></h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+  <div class="modal-body">
+    <dl class="plan-fields" id="pm-fields"></dl>
+    <div class="plan-notes" id="pm-notes"></div>
+    <div class="caps plan-cap" id="pm-cap">Sessions</div>
+    <div class="plan-sessbar" id="pm-bar"></div>
+    <div class="plan-sesslab" id="pm-lab"></div>
+    <div class="plan-sum" id="pm-sum"></div>
+    <label class="toggle plan-done" id="pm-toggle" hidden><input type="checkbox" id="pm-done"><span class="toggle-track"></span><span id="pm-done-label">Done</span></label>
+  </div>
+</dialog>
+<script type="application/json" id="plan-data">{{ modal|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var DATA = JSON.parse(document.getElementById('plan-data').textContent);
+    var dlg = document.getElementById('plan-modal'), changed = false, current = null;
+    function el(id) { return document.getElementById(id); }
+    function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+    function fmt(n) { return Math.round(n * 10) / 10; }
+    function render() {
+      var item = current.item, sessions = item.sessions || [];
+      el('pm-title').textContent = item.title;
+      var rows = [['Epic', item.path, item.epic_tone]];
+      if (current.kind === 'routine') rows = [['Area', item.path, item.area_tone], ['Repeats', item.when]];
+      if (item.kr) rows.push(['Key result', item.kr, item.kr_tone]);
+      el('pm-fields').innerHTML = rows.map(function (r) {
+        var dot = r[2] ? '<span class="dot" style="--tone: ' + esc(r[2]) + '"></span> ' : '';
+        return '<dt>' + esc(r[0]) + '</dt><dd>' + dot + esc(r[1]) + '</dd>';
+      }).join('');
+      el('pm-notes').textContent = item.notes || '';
+      el('pm-notes').hidden = !item.notes;
+      var routine = current.kind === 'routine';
+      ['pm-cap', 'pm-bar', 'pm-lab', 'pm-sum'].forEach(function (id) { el(id).hidden = routine; });
+      el('pm-toggle').hidden = !routine;
+      if (routine) {
+        el('pm-done').checked = item.done.indexOf(current.day) >= 0;
+        el('pm-done-label').textContent = 'Done on ' + current.dayLabel;
+        return;
+      }
+      if (!sessions.length) {
+        el('pm-bar').innerHTML = '<span class="faint small">None scheduled yet</span>';
+        el('pm-lab').innerHTML = ''; el('pm-sum').textContent = '';
+        return;
+      }
+      el('pm-bar').innerHTML = sessions.map(function (s, i) {
+        return '<button type="button" data-i="' + i + '" class="' + (s.done ? 'dn' : '') + '" style="flex:' + s.hours + '" data-tip="' + esc(s.date + (s.slot ? ' · ' + s.slot : '')) + '" aria-pressed="' + s.done + '" aria-label="' + esc(s.date) + '"></button>';
+      }).join('');
+      el('pm-lab').innerHTML = sessions.map(function (s) { return '<span style="flex:' + s.hours + '">' + s.day + '</span>'; }).join('');
+      var doneH = sessions.filter(function (s) { return s.done; }).reduce(function (a, s) { return a + s.hours; }, 0);
+      el('pm-sum').textContent = current.kind === 'routine' ? sessions.filter(function (s) { return s.done; }).length + ' / ' + sessions.length
+        : item.estimate ? fmt(doneH) + ' / ' + fmt(item.estimate) + 'h'
+        : sessions.filter(function (s) { return s.done; }).length + ' / ' + sessions.length + ' sessions';
+    }
+    function open(kind, key, day, dayLabel) {
+      var item = (kind === 'routine' ? DATA.routines : DATA.tasks)[key];
+      if (!item) return;
+      current = { kind: kind, key: key, item: item, day: day, dayLabel: dayLabel };
+      render();
+      dlg.showModal();
+    }
+    var fEpic = el('plan-filter-epic'), fObj = el('plan-filter-objective'), fDone = el('plan-show-done');
+    var daysGrid = document.querySelector('.plan-days');
+    try { fDone.checked = sessionStorage.getItem('plan:show-done') === '1'; } catch (e) {}
+    function applyDone() {
+      daysGrid.classList.toggle('show-done', fDone.checked);
+      try { sessionStorage.setItem('plan:show-done', fDone.checked ? '1' : ''); } catch (e) {}
+    }
+    fDone.addEventListener('change', applyDone);
+    applyDone();
+    function applyFilters() {
+      var epic = fEpic.value, obj = fObj.value, any = epic || obj;
+      document.querySelectorAll('.plan-days [data-task]').forEach(function (card) {
+        card.hidden = (epic && card.dataset.epic !== epic) || (obj && card.dataset.objective !== obj);
+      });
+      document.querySelectorAll('.plan-days .plan-routine').forEach(function (r) { r.hidden = !!any; });
+      try { sessionStorage.setItem('plan:filters', JSON.stringify({ epic: epic, obj: obj })); } catch (e) {}
+    }
+    try {
+      var saved = JSON.parse(sessionStorage.getItem('plan:filters') || '{}');
+      if (saved.epic && fEpic.querySelector('option[value="' + saved.epic + '"]')) fEpic.value = saved.epic;
+      if (saved.obj && fObj.querySelector('option[value="' + saved.obj + '"]')) fObj.value = saved.obj;
+    } catch (e) {}
+    [fEpic, fObj].forEach(function (f) { f.addEventListener('change', applyFilters); });
+    applyFilters();
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-task]');
+      if (t && t.dataset.task && !dlg.contains(t)) { open('task', t.dataset.task); return; }
+      var r = e.target.closest('[data-routine]');
+      if (r && !dlg.contains(r)) { open('routine', r.dataset.routine, r.dataset.day, r.dataset.dayLabel); return; }
+      var seg = e.target.closest('#pm-bar button');
+      if (seg && current) {
+        var s = current.item.sessions[+seg.dataset.i];
+        window.api('/api/plan/sessions/' + encodeURIComponent(s.id) + '/toggle')
+          .then(function (res) { s.done = res.done; changed = true; render(); });
+      }
+    });
+    el('pm-done').addEventListener('change', function () {
+      var item = current.item, day = current.day;
+      window.api('/api/plan/routines/' + encodeURIComponent(current.key) + '/toggle', 'POST', { day: day }).then(function (res) {
+        item.done = item.done.filter(function (d) { return d !== day; });
+        if (res.done) item.done.push(day);
+        changed = true; render();
+      });
+    });
+    dlg.addEventListener('close', function () {
+      if (!changed) return;
+      changed = false;
+      window.refreshParts(['.plan-days', '[data-tabs="plan"][data-tab="okrs"]', '[data-tabs="plan"][data-tab="epics"]', '#plan-data']);
+    });
+    document.addEventListener('parts:refreshed', function () {
+      DATA = JSON.parse(document.getElementById('plan-data').textContent);
+      applyFilters();
+    });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  })();
+</script>
+{% endblock %}

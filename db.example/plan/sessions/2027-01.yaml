@@ -1,0 +1,8 @@
+# 2027-01
+key: 2027-01
+sessions:
+- {id: 20270104-spec, task: side-project/spec, date: 2027-01-04, slot: 20-22}
+- {id: 20270105-spec, task: side-project/spec, date: 2027-01-05, slot: 20-22}
+- {id: 20270105-faster-ci, task: platform/faster-ci, date: 2027-01-05, slot: 10-12, lane: side}
+- {id: 20270109-post-1, task: side-project/blog/post-1, date: 2027-01-09, slot: 10-12}
+- {id: 20270110-fix-the-bike, task: home/fix-the-bike, date: 2027-01-10, slot: 16-17, lane: side}

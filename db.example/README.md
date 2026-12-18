@@ -23,12 +23,8 @@ cp -r db.example db && dash server up
 - `nutrients/`, `edible_categories/`, `clothing_sections/`,
   `expense_categories/` — reference vocabularies.
 - `expenses/recurring.yaml`, `income/models.yaml` — expense/income config. Each entry is a budget sub-category: a unique `key`, a `name`, `cost_aed`, a `frequency` (daily | workday | weekly | biweekly | monthly | bimonthly | semiannual | yearly), optional `times` per frequency window, optional `match` text or `hours` window ([start, end) local hours) that assigns transactions to it automatically, `absorbs`, a list of category keys whose spending no other sub-category covers (typically on the Misc. line), `bill: true` when it's a payment due once per cycle (shown as paid or due) rather than an allowance, optional `first_due`, the date (YYYY-MM-DD) a bill is first due, which fixes its due dates to every cycle from then on instead of counting from the last payment, and `category`, a `transactions/categories` key; an entry without `category` budgets Misc. (spending in categories with no budget).
-- `planner/` + `planner_meta/board.yaml` — kanban tasks (`backlog`/`next`/`done`)
-  and label ordering.
-- `calendar/` — recurring (`day:`) and dated (`date:`) entries; `task_key`
-  links an entry to a planner task.
+- `plan/` — Life · Work · Growth. `epics/` (one file per epic: `area` life/work/growth, `name`, `status` active/backlog, `order`, `tasks` and `subs` (sub-epics with their own `tasks`); a task has an `id`, `title`, optional `estimate` hours, `notes`, `next: true` to put it in the Next section, and `archived: true` for work finished before the plan existed, which counts as done without sessions), `sessions/` (one file per month, `key: YYYY-MM`, with `sessions`: `id`, `task` ref like `epic/task` or `epic/sub/task`, `date`, `slot` like `20-21`, `lane` focus/side, `done`), `rhythm/rhythm.yaml` (`routines`: `key`, `area`, `title`, `days`, `slot`, `done` dates; and `milestones`) and `quarters/` (one file per quarter: `objectives` with `key_results`, each a `name`, an optional `deadline` and an explicit list of `tasks` (task refs from any epic or area; a task belongs to at most one key result)). Only sessions and routine days are ticked: a task is done when all its sessions are, a key result when all its tasks are, and an objective's progress is its done tasks over all its key results' tasks.
 - `checklists/` — tap-through checklists (backpack, morning…): `name`, `icon`, `order`, and `sections` of `items` (`name`, `icon`). Checks live only in the open page and clear on reload.
-- `topics/` — the whiteboard: one column per topic with `name`, `order`, and `groups` (optional `name`) of `items` (`title`, optional planner `task` key whose status and next calendar date show live).
 - `styling/profile.yaml` — fit/size profile driving the styling review.
 - `transactions/` — message parsing rules: `patterns.yaml` (regex per message
   template, `action: record | alert | ignore`), `cards.yaml` (last4/name →
@@ -48,4 +44,4 @@ cp -r db.example db && dash server up
   `edible_categories` key.
 - `skin_clinic[].clinic_groups[].key` must be a key in `health/clinics.yaml`.
 - `expense_categories[].category` must be a `transactions/categories` key.
-- Calendar `task_key` must match a `planner/` task key.
+- A session `task` and a key result `ref` must name an existing epic, sub-epic or task in `plan/epics/`.

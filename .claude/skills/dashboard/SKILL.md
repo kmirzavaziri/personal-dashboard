@@ -19,7 +19,7 @@ description: >-
 A small Flask app backed by **plain YAML files in git** — no database. Two repos:
 
 - **code repo** — the Flask app: per-domain blueprints (health, shopping, styling,
-  expenses, mac, planner, calendar), each with its own `model.py` / `service.py` /
+  expenses, mac, plan), each with its own `model.py` / `service.py` /
   `view.py` / `web.py`. Deploys as a container image.
 - **data repo** — `db/**/*.yaml` (the content) + `storage/` (images, records).
   The single source of truth. The host is disposable; data lives in git.
@@ -55,16 +55,16 @@ flushed + pushed.
 The normal path. Prefer it for anything the tools express.
 
 - **Reads (always safe, anytime):** `report`, `profile`, `item_get`, `item_list`,
-  `planner_list`, `calendar_list`, `styling_*` reads.
-- **Writes:** `item_*`, `planner_*` (add/edit/move/check/rm), `calendar_*`
-  (add/edit/check/uncheck/rm), `styling_*`.
+  `plan_tree`, `plan_days`, `plan_quarter`, `styling_*` reads.
+- **Writes:** `item_*`, `plan_*` (add epic/task/session, move, check, remove),
+  `styling_*`.
 - MCP writes land on the **server's** working copy and are flushed to git by the
   server's timer. To make them durable immediately (and before any local editing),
   call `data_push`. Each domain also has per-domain skills for the richer workflows
-  (adding health items with sourced nutrition, styling research, task/calendar
+  (adding health items with sourced nutrition, styling research, plan
   conventions) — use those for the domain rules.
 
-Gotcha: the MCP calendar tools name the date field `date_` (trailing underscore);
+Gotcha: the MCP plan session tools name the date field `date_` (trailing underscore);
 the YAML files on disk use `date`. Same concept, two surfaces — don't mix them.
 
 ## Workflow B — local data edits, reconciled with the server
@@ -77,7 +77,7 @@ rewrite, or a model/schema-coupled change). Run from the data repo, **in order**
    it. `data_push` returning **"nothing to commit" is NOT proof of success** — it
    means the server tree is clean (e.g. right after a re-clone), not that your data
    is safely on the remote. Verify with git, never trust the message.
-2. **Stop all MCP writes** for the duration (no `item_*`/`planner_*`/`calendar_*`/
+2. **Stop all MCP writes** for the duration (no `item_*`/`plan_*`/
    `styling_*` writes).
 3. **Fetch + rebase, edit, commit, push.** `git fetch origin` →
    `git pull --rebase origin main` (being behind by many of the server's

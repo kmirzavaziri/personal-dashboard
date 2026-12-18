@@ -8,172 +8,6 @@
 {% block heading %}Budget{% endblock %}
 {% block max_width %}1180px{% endblock %}
 
-{% block extra_css %}
-  .budget-tree td { white-space: nowrap; }
-  .budget-tree .tree-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; }
-  .budget-tree .tree-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .budget-tree .tree-cat td { font-weight: 600; color: var(--strong); }
-  .budget-tree .branch { display: inline-block; width: 1.1rem; color: var(--faint); font-family: var(--font-mono, monospace); }
-  .budget-tree .tree-leaf td:first-child, .budget-tree .tree-group td:first-child { padding-left: 0.6rem; }
-  .budget-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
-  .budget-summary > div { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.75rem 0.9rem; border-radius: var(--radius); background: var(--raised); font-size: 0.8rem; }
-  .budget-summary strong { font-size: 1.25rem; font-weight: 600; color: var(--strong); font-variant-numeric: tabular-nums; }
-  .view-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; margin-bottom: 0.9rem; }
-  .view-switch button { all: unset; cursor: pointer; padding: 0.3rem 0.9rem; border-radius: 999px; font-size: 0.82rem; color: var(--muted); }
-  .view-switch button[aria-pressed="true"] { background: var(--raised); color: var(--strong); }
-  .view-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .tracking .c-progress { width: 34%; }
-  .tracking .c-amount { width: 9rem; }
-  .tracking .c-state { width: 6.5rem; }
-  .tracking .small, .rhythm-grid .small { font-size: 0.76rem; }
-  .state { font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 999px; white-space: nowrap; background: var(--raised); color: var(--muted); }
-  .state-on-pace, .state-paid { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
-  .state-ahead, .state-due, .state-part-paid { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 16%, transparent); }
-  .state-over { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
-  .frequency-group { margin-bottom: 1.4rem; }
-  .grid-scroll { overflow-x: auto; }
-  .rhythm-grid { width: 100%; font-variant-numeric: tabular-nums; }
-  .rhythm-grid td.cell { text-align: right; font-size: 0.8rem; --tint: color-mix(in srgb, var(--green) calc(var(--level) * 22%), transparent); background-image: linear-gradient(var(--tint), var(--tint)); }
-  .rhythm-grid td.cell.over { --tint: color-mix(in srgb, var(--red) 22%, transparent); color: var(--red); }
-  .rhythm-grid th.current { box-shadow: inset 0 -1px 0 var(--accent); color: var(--strong); }
-  .rhythm-grid th, .rhythm-grid td { padding: 0.2rem 0.45rem; white-space: nowrap; }
-  .rhythm-grid th, .rhythm-grid td.now, .rhythm-grid td:first-child { white-space: normal; }
-  .rhythm-grid td.now .small { display: inline; margin-left: 0.4rem; }
-  .rhythm-grid td.now { min-width: 9rem; }
-  .breakdown-rows { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0; }
-  .breakdown-row { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
-  .breakdown-foot { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
-  .breakdown-error { color: var(--red); font-size: 0.82rem; min-height: 1.1rem; }
-  .out-of-budget { margin-bottom: 1rem; }
-  .thumb { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; border-radius: 5px; background: #fff; margin-right: 6px; }
-  .tag { font-size: 0.74rem; color: var(--muted); margin-left: 0.4rem; font-weight: 400; font-family: var(--font-ui); }
-  a.item-link { color: inherit; text-decoration: none; }
-  a.item-link:hover { color: var(--accent); }
-
-  .budget-list { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.1rem; }
-  .period-total { font-size: 1.15rem; font-weight: 600; color: var(--strong); margin-bottom: 0.45rem; }
-  .period-total .muted { font-size: 0.85rem; font-weight: 400; }
-  .bar.thin { height: 4px; }
-  .paced { position: relative; }
-  .pace { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--strong); opacity: 0.55; pointer-events: none; }
-  .average { display: flex; justify-content: flex-end; align-items: baseline; gap: 0.4rem; margin: -0.4rem 0 0.6rem; font-size: 0.82rem; }
-  .average .amount { color: var(--strong); font-weight: 600; }
-  .bar.toned > span { background: var(--tone); }
-  .dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--tone); margin-right: 0.5rem; vertical-align: 0.05em; }
-  .dot.lg { width: 0.6rem; height: 0.6rem; margin-right: 0; }
-  .amount.red { color: var(--red); }
-  .amount.yellow { color: var(--yellow); }
-  .periods-actions { display: flex; justify-content: center; padding: 0.4rem 0 1rem; }
-  .periods-actions[hidden] { display: none; }
-  .budget-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 0.86rem; margin-bottom: 0.3rem; }
-  .budget-head .name { color: var(--strong); font-weight: 500; }
-
-  .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .amount.inflow { color: var(--green); }
-  tr.hidden-tx td { opacity: 0.5; }
-  .refund-mark { margin-left: 0.25rem; color: var(--green); font-size: 0.72rem; }
-  .amount.declined { color: var(--faint); text-decoration: line-through; }
-  .when { color: var(--muted); white-space: nowrap; font-size: 0.8rem; }
-  .venue { color: var(--strong); }
-
-  .tx-table { table-layout: fixed; }
-  .tx-table .c-when { width: 8.5rem; }
-  .tx-table .c-card { width: 10rem; }
-  .tx-table .c-cat { width: 12rem; }
-  .tx-table .c-note { width: 15rem; }
-  .tx-table .c-amount { width: 5.5rem; }
-  .tx-table td { overflow: hidden; text-overflow: ellipsis; }
-  .tx-table td.venue, .tx-table td.card-col { white-space: nowrap; }
-  .card-col .dd-dot { display: inline-block; margin-right: 0.4rem; vertical-align: 0.08em; }
-  .tx-table .tx-note { width: 100%; min-width: 0; }
-  .tx-table .dd { max-width: 100%; }
-  .card-period { margin-top: 1rem; }
-  .period-divider { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.4rem; margin: 0 -0.4rem 0.2rem; border-radius: var(--radius-sm); cursor: grab; user-select: none; font-size: 0.82rem; }
-  .period-divider:hover { background: var(--hover); }
-  .period-divider.dragging { opacity: 0.5; }
-  .pd-name { color: var(--strong); font-weight: 600; }
-  .pd-grip { width: 8px; height: 12px; flex: none; opacity: 0.45; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
-  tr.drop-target td { box-shadow: inset 0 -2px 0 var(--accent); }
-  .tx-toolbar { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.7rem; }
-  .tx-toolbar .search-input { flex: 1; }
-  [data-tab="transactions"]:not(.show-self) tr.hidden-tx, [data-tab="transactions"] tr.category-filtered { display: none; }
-  .search-hidden { display: none !important; }
-  .search-meta { font-size: 0.76rem; margin: 0 0 0.3rem 0.2rem; }
-  .card-col { font-size: 0.78rem; white-space: nowrap; }
-  .card-period .section-head { margin-bottom: 0.3rem; }
-  .card-period h3 { margin: 0; }
-
-  .vendor-toolbar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
-  .vendor-toolbar #vendor-search { flex: 1 1 14rem; max-width: 22rem; }
-  .vendor-table { table-layout: fixed; }
-  .vendor-table .c-amount { width: 6.5rem; }
-  .vendor-table .c-count { width: 4.5rem; }
-  .vendor-table .c-last { width: 7rem; }
-  .vendor-table .c-assign { width: 24rem; }
-  .vendor-table td { overflow: hidden; }
-  .vendor[hidden] { display: none !important; }
-  .vendor-table td.desktop-only { font-size: 0.8rem; }
-  .vh { all: unset; cursor: pointer; font-size: 0.74rem; color: var(--muted); }
-  .vh.num { text-align: right; }
-  .vh:hover, .vh[aria-sort] { color: var(--strong); }
-  .vendor.hidden-vendor > * { opacity: 0.55; }
-  .vendor-income { font-size: 0.78rem; }
-  .vendor-name { display: block; color: var(--strong); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vendor-meta { font-size: 0.74rem; color: var(--muted); }
-  .vendor-assign { display: flex; align-items: flex-start; gap: 0.2rem; min-width: 0; }
-  .assign-blocks { flex: 1; min-width: 0; }
-  .assign-single, .slot-row { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
-  .vendor-assign .dd.tone { flex: none; width: 8.5rem; }
-  .vendor-assign .dd.tone .dd-trigger { width: 100%; justify-content: flex-start; }
-  .vendor-assign .dd.tone .dd-label { flex: 1; }
-  .assign-split { display: flex; flex-direction: column; gap: 0.15rem; }
-  .assign-split.collapsed { display: none; }
-  .split-summary { all: unset; cursor: pointer; display: flex; gap: 0.9rem; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .split-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .split-summary[hidden], .assign-single[hidden], .assign-split[hidden] { display: none; }
-  .split-summary { min-height: 27px; align-items: center; }
-  .slot-label { width: 2.4rem; flex: none; font-size: 0.72rem; color: var(--muted); }
-  .vendor .vnote { flex: 1; min-width: 3rem; font-size: 0.72rem; color: var(--muted); }
-  .icon-clock { width: 14px; height: 14px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; }
-  .split-toggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
-  .category-list { display: flex; flex-direction: column; gap: 0.1rem; max-height: 60vh; overflow-y: auto; margin-top: 0.4rem; }
-  .category-item { display: flex; align-items: center; gap: 0.4rem; }
-  .category-item .category-name { flex: 1; font-weight: 500; }
-  .category-avg { font-size: 0.74rem; white-space: nowrap; }
-  .tx-table td.categorizable { cursor: pointer; }
-  @media (hover: hover) { .tx-table td.categorizable:hover { color: var(--accent); } }
-  .describe-sub { font-size: 0.78rem; margin: 0.9rem 0 0.5rem; }
-  .describe-rename input { font-size: 0.86rem; }
-  .describe-body .assign-single, .describe-body .slot-row { gap: 0.5rem; margin-bottom: 0.4rem; }
-  .describe-body .vnote { flex: 1; max-width: none; font-size: 0.82rem; color: var(--text); }
-  #describe-dialog .modal-actions { align-items: center; }
-  #new-category-name { width: 100%; margin-top: 0.4rem; }
-  .trend-card { padding: 0.9rem 1rem 0.8rem; }
-  .trend-chart { position: relative; }
-  .trend-chart { min-height: 340px; }
-  .trend-chart svg { display: block; overflow: visible; }
-  .trend-chart .grid { stroke: var(--border); stroke-width: 1; }
-  .trend-chart .axis { fill: var(--faint); font-size: 11px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
-  .trend-chart .line { fill: none; stroke: var(--tone); stroke-width: 1.25; stroke-linejoin: round; stroke-linecap: round; opacity: 0.7; transition: opacity 0.15s ease; }
-  .trend-chart.focusing .line.focus { opacity: 1; stroke-width: 2; }
-  .trend-chart .line.partial { stroke-dasharray: 4 4; }
-  .trend-chart.focusing .line:not(.focus) { opacity: 0.1; }
-  .trend-chart .cross { stroke: var(--border-strong); stroke-width: 1; }
-  .trend-chart .dot { fill: var(--tone); stroke: var(--surface); stroke-width: 1.5; }
-  .trend-tip { position: absolute; z-index: 5; pointer-events: none; min-width: 12rem; padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); background: var(--raised); border: 1px solid var(--border); box-shadow: var(--shadow-pop); font-size: 0.74rem; color: var(--text); }
-  .trend-tip .tip-head { display: flex; justify-content: space-between; gap: 1rem; color: var(--strong); font-weight: 500; margin-bottom: 0.25rem; }
-  .trend-tip .tip-row { display: flex; align-items: center; gap: 0.4rem; font-variant-numeric: tabular-nums; }
-  .trend-tip .tip-row span:nth-child(2) { flex: 1; color: var(--muted); }
-  .trend-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.35rem; margin-top: 0.7rem; }
-  .trend-legend button { all: unset; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); font-size: 0.74rem; color: var(--text); cursor: pointer; }
-  .trend-legend button[aria-pressed="false"] { color: var(--faint); }
-  .trend-legend button[aria-pressed="false"] .dd-dot { background: transparent; box-shadow: inset 0 0 0 1px var(--faint); }
-  .trend-legend button:focus-visible { outline: 2px solid var(--accent); }
-  .trend-actions { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
-  .delete-choice { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.8rem; font-size: 0.84rem; }
-  .delete-choice label { display: flex; align-items: center; gap: 0.5rem; }
-  .delete-choice .dd { margin-left: 1.45rem; width: 16rem; max-width: calc(100% - 1.45rem); }
-{% endblock %}
 
 {% block content %}
 
@@ -192,7 +26,7 @@
   {{ tt.tx_table(overview.out_of_budget, categories, show_account=true) }}
 </section>
 {% endif %}
-<div class="view-switch" role="group" aria-label="View">
+<div class="seg" role="group" aria-label="View">
   <button type="button" data-view="frequency" aria-pressed="true">By frequency</button>
   <button type="button" data-view="category" aria-pressed="false">By category</button>
 </div>
@@ -207,7 +41,7 @@
 </div>
 
 <div role="tabpanel" data-tabs="budget" data-tab="transactions" hidden>
-<div class="tx-toolbar">
+<div class="toolbar">
   <select id="tx-card" class="input-quiet tone" aria-label="Card">
     <option value="all" data-account="" data-tone="var(--faint)">All cards</option>
     {% for c in card_sections %}<option value="card-{{ loop.index }}" data-account="{{ c.account }}" data-tone="{{ card_tone(c.account) }}">{{ c.account }}</option>{% endfor %}
@@ -246,7 +80,7 @@
 </div>
 
 <div role="tabpanel" data-tabs="budget" data-tab="categorize" hidden>
-<div class="vendor-toolbar">
+<div class="toolbar">
   <input type="search" id="vendor-search" placeholder="Search descriptions" autocomplete="off" aria-label="Search descriptions">
   <select id="vendor-filter" class="input-quiet" aria-label="Filter">
     <option value="*">All categories</option>
@@ -287,7 +121,7 @@
 
 <div role="tabpanel" data-tabs="budget" data-tab="trends" hidden>
 <section class="trend-card">
-  <div class="trend-actions"><select id="trend-unit" class="input-quiet" aria-label="Group by"><option value="month">Per month</option><option value="week">Per week</option><option value="day">Per day</option></select><select id="trend-range" class="input-quiet" aria-label="Range"><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="24">Last 24 months</option><option value="all">All time</option></select><span class="spacer"></span><button class="btn btn-ghost btn-sm" type="button" id="trend-all">Show all</button><button class="btn btn-ghost btn-sm" type="button" id="trend-none">Hide all</button></div>
+  <div class="toolbar"><select id="trend-unit" class="input-quiet" aria-label="Group by"><option value="month">Per month</option><option value="week">Per week</option><option value="day">Per day</option></select><select id="trend-range" class="input-quiet" aria-label="Range"><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="24">Last 24 months</option><option value="all">All time</option></select><span class="spacer"></span><button class="btn btn-ghost btn-sm" type="button" id="trend-all">Show all</button><button class="btn btn-ghost btn-sm" type="button" id="trend-none">Hide all</button></div>
   <div class="trend-chart" id="trend-chart"></div>
   <div class="trend-legend" id="trend-legend"></div>
 </section>
@@ -312,7 +146,8 @@
 
 <dialog class="modal" id="describe-dialog">
   <form method="dialog">
-    <h2>Description</h2>
+    <div class="modal-head"><h2>Description</h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+    <div class="modal-body">
     <label class="field describe-rename">This transaction<input id="describe-name" maxlength="80" autocomplete="off"></label>
     <label class="field describe-payback" hidden>Pays back<select class="payback-select"><option value="">Nothing, it's income</option></select></label>
     <div class="describe-categorize">
@@ -328,11 +163,13 @@
       <button class="btn" type="button" data-dismiss>Cancel</button>
       <button class="btn btn-primary" value="confirm">Save</button>
     </div>
+    </div>
   </form>
 </dialog>
 <dialog class="modal" id="breakdown-dialog">
   <form method="dialog">
-    <h2>Break down</h2>
+    <div class="modal-head"><h2>Break down</h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+    <div class="modal-body">
     <div class="muted describe-sub">Split this transaction into parts, each with its own sub-category</div>
     <div class="breakdown-rows"></div>
     <div class="breakdown-foot"><button class="btn btn-ghost add-part" type="button">Add part</button><span class="spacer"></span><span class="muted breakdown-rest"></span></div>
@@ -343,21 +180,25 @@
       <button class="btn" type="button" data-dismiss>Cancel</button>
       <button class="btn btn-primary" value="confirm">Save</button>
     </div>
+    </div>
   </form>
 </dialog>
 <dialog class="modal" id="new-category-dialog">
   <form method="dialog">
-    <h2>New category</h2>
+    <div class="modal-head"><h2>New category</h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+    <div class="modal-body">
     <input id="new-category-name" placeholder="Name" maxlength="40" autocomplete="off">
     <div class="modal-actions">
       <button class="btn" type="button" data-dismiss>Cancel</button>
       <button class="btn btn-primary" value="confirm">Create</button>
     </div>
+    </div>
   </form>
 </dialog>
 <dialog class="modal" id="categories-dialog">
   <form method="dialog">
-    <h2>Categories</h2>
+    <div class="modal-head"><h2>Categories</h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+    <div class="modal-body">
     <div class="category-list">
       {% for cat in categories %}
       <div class="category-item" data-key="{{ cat.key }}">
@@ -369,11 +210,13 @@
       {% endfor %}
     </div>
     <div class="modal-actions"><button class="btn" value="close">Done</button></div>
+    </div>
   </form>
 </dialog>
 <dialog class="modal" id="delete-dialog">
   <form method="dialog">
-    <h2>Delete <span id="delete-name"></span>?</h2>
+    <div class="modal-head"><h2>Delete <span id="delete-name"></span>?</h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+    <div class="modal-body">
     <div class="delete-choice">
       <label><input type="radio" name="fate" value="move" checked> Move its rules to</label>
       <select id="delete-target">
@@ -385,6 +228,7 @@
       <button class="btn" type="button" data-dismiss>Cancel</button>
       <button class="btn btn-danger" value="confirm">Delete</button>
     </div>
+    </div>
   </form>
 </dialog>
 {% endblock %}
@@ -392,7 +236,7 @@
 {% block scripts %}
 <script>
 (function () {
-  var switcher = document.querySelector('.view-switch');
+  var switcher = document.querySelector('.seg');
   if (!switcher) return;
   function pick(view) {
     switcher.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === view)); });
@@ -854,7 +698,7 @@
         lines.forEach(function (line) { line.style.setProperty('--tone', s.tone); });
       });
       tip = document.createElement('div');
-      tip.className = 'trend-tip';
+      tip.className = 'tooltip-box floating';
       tip.hidden = true;
       box.appendChild(tip);
       svg.addEventListener('mousemove', function (e) {
@@ -889,7 +733,7 @@
         var row = document.createElement('div');
         row.className = 'tip-row';
         var dot = document.createElement('span');
-        dot.className = 'dd-dot';
+        dot.className = 'dot';
         dot.style.setProperty('--tone', r.s.tone);
         var name = document.createElement('span');
         name.textContent = r.s.name;
@@ -921,9 +765,10 @@
       view.series.forEach(function (s) {
         var button = document.createElement('button');
         button.type = 'button';
+        button.className = 'chip';
         button.setAttribute('aria-pressed', String(shown[s.name]));
         var dot = document.createElement('span');
-        dot.className = 'dd-dot';
+        dot.className = 'dot';
         dot.style.setProperty('--tone', s.tone);
         button.appendChild(dot);
         button.appendChild(document.createTextNode(s.name + ' · ' + money(s.average) + unit));

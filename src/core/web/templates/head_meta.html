@@ -2,15 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23262624'/%3E%3Crect x='6' y='18' width='5' height='8' rx='1.5' fill='%23d97757'/%3E%3Crect x='13.5' y='10' width='5' height='16' rx='1.5' fill='%23f5f4ef'/%3E%3Crect x='21' y='14' width='5' height='12' rx='1.5' fill='%23d97757'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#1f1e1d" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <link rel="apple-touch-icon" href="/storage/images/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
@@ -19,121 +19,113 @@
 <style>
   :root {
     color-scheme: light;
-    --bg: #faf9f5;
+    --bg: #f5f5f5;
     --surface: #ffffff;
-    --raised: #f3f1ea;
-    --sunken: #f0eee6;
-    --hover: rgba(20, 20, 19, 0.045);
-    --border: #e6e3d9;
-    --border-strong: #d6d2c4;
-    --text: #2b2a27;
-    --strong: #141413;
-    --muted: #75736c;
-    --faint: #a3a097;
-    --accent: #c6613f;
-    --accent-soft: rgba(198, 97, 63, 0.11);
+    --raised: #f1f1f1;
+    --sunken: #ebebeb;
+    --hover: rgba(0, 0, 0, 0.05);
+    --border: rgba(0, 0, 0, 0.09);
+    --border-strong: rgba(0, 0, 0, 0.16);
+    --text: #1a1a1a;
+    --strong: #0b0b0b;
+    --muted: #666666;
+    --faint: #888888;
+    --accent: #2b74d1;
+    --accent-soft: rgba(43, 116, 209, 0.12);
     --on-accent: #ffffff;
-    --green: #4f8a55;
-    --yellow: #b5832a;
-    --red: #c24a3a;
-    --blue: #4f7fb8;
-    --c-sage: #6f8a4a;
-    --c-sand: #b5832a;
-    --c-clay: #c6613f;
-    --c-slate: #4f8784;
-    --c-mauve: #a5577a;
-    --c-teal: #4f8a55;
-    --c-rose: #b4566a;
-    --c-indigo: #5b62b0;
-    --c-amber: #b9771f;
-    --c-cyan: #3d8fa3;
-    --c-plum: #8a5a9e;
-    --c-olive: #7a7a33;
-    --c-coral: #c46a4f;
-    --c-pine: #3f7d6a;
-    --shadow-pop: 0 10px 34px rgba(20, 20, 19, 0.12), 0 1px 3px rgba(20, 20, 19, 0.06);
+    --c-red: #e24b4a;
+    --c-coral: #d85a30;
+    --c-amber: #ba7517;
+    --c-sand: #a0785a;
+    --c-olive: #8a9a2e;
+    --c-green: #639922;
+    --c-teal: #1d9e75;
+    --c-violet: #7f77dd;
+    --c-plum: #a05acf;
+    --c-pink: #d4537e;
+    --c-stone: #888780;
+    --green: var(--c-green);
+    --yellow: var(--c-amber);
+    --red: var(--c-red);
+    --blue: var(--accent);
+    --shadow-pop: 0 10px 34px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --bg: #1f1e1d;
-      --surface: #282826;
-      --raised: #31302e;
-      --sunken: #191817;
-      --hover: rgba(245, 244, 239, 0.05);
-      --border: #363531;
-      --border-strong: #45433e;
-      --text: #e8e6dd;
-      --strong: #faf9f5;
-      --muted: #a6a39b;
-      --faint: #77746c;
-      --accent: #d97757;
-      --accent-soft: rgba(217, 119, 87, 0.14);
-      --on-accent: #1f1e1d;
-      --green: #8cbf8f;
-      --yellow: #e2b866;
-      --red: #e7806f;
-      --blue: #8db1e0;
-      --c-sage: #a9bd85;
-      --c-sand: #e2b866;
-      --c-clay: #e3906f;
-      --c-slate: #86b9b3;
-      --c-mauve: #d595b2;
-      --c-teal: #8cbf8f;
-      --c-rose: #e48fa3;
-      --c-indigo: #9aa2e8;
-      --c-amber: #e8a95a;
-      --c-cyan: #7cc4d6;
-      --c-plum: #c39ad6;
-      --c-olive: #c2c27a;
-      --c-coral: #ef9a7e;
-      --c-pine: #7fbfaa;
-      --shadow-pop: 0 14px 44px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+      --bg: #171717;
+      --surface: #212121;
+      --raised: #2a2a2a;
+      --sunken: #121212;
+      --hover: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text: #ececec;
+      --strong: #f7f7f7;
+      --muted: #949494;
+      --faint: #6b6b6b;
+      --accent: #6ea8ec;
+      --accent-soft: rgba(110, 168, 236, 0.14);
+      --on-accent: #0b0b0b;
+      --c-red: #e24b4a;
+      --c-coral: #d85a30;
+      --c-amber: #ba7517;
+      --c-sand: #a0785a;
+      --c-olive: #8a9a2e;
+      --c-green: #639922;
+      --c-teal: #1d9e75;
+      --c-violet: #7f77dd;
+      --c-plum: #a05acf;
+      --c-pink: #d4537e;
+      --c-stone: #888780;
+      --green: var(--c-green);
+      --yellow: var(--c-amber);
+      --red: var(--c-red);
+      --blue: var(--accent);
+      --shadow-pop: 0 14px 44px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
     }
   }
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #1f1e1d;
-    --surface: #282826;
-    --raised: #31302e;
-    --sunken: #191817;
-    --hover: rgba(245, 244, 239, 0.05);
-    --border: #363531;
-    --border-strong: #45433e;
-    --text: #e8e6dd;
-    --strong: #faf9f5;
-    --muted: #a6a39b;
-    --faint: #77746c;
-    --accent: #d97757;
-    --accent-soft: rgba(217, 119, 87, 0.14);
-    --on-accent: #1f1e1d;
-    --green: #8cbf8f;
-    --yellow: #e2b866;
-    --red: #e7806f;
-    --blue: #8db1e0;
-    --c-sage: #a9bd85;
-    --c-sand: #e2b866;
-    --c-clay: #e3906f;
-    --c-slate: #86b9b3;
-    --c-mauve: #d595b2;
-    --c-teal: #8cbf8f;
-    --c-rose: #e48fa3;
-    --c-indigo: #9aa2e8;
-    --c-amber: #e8a95a;
-    --c-cyan: #7cc4d6;
-    --c-plum: #c39ad6;
-    --c-olive: #c2c27a;
-    --c-coral: #ef9a7e;
-    --c-pine: #7fbfaa;
-    --shadow-pop: 0 14px 44px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --bg: #171717;
+    --surface: #212121;
+    --raised: #2a2a2a;
+    --sunken: #121212;
+    --hover: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --text: #ececec;
+    --strong: #f7f7f7;
+    --muted: #949494;
+    --faint: #6b6b6b;
+    --accent: #6ea8ec;
+    --accent-soft: rgba(110, 168, 236, 0.14);
+    --on-accent: #0b0b0b;
+    --c-red: #e24b4a;
+    --c-coral: #d85a30;
+    --c-amber: #ba7517;
+    --c-sand: #a0785a;
+    --c-olive: #8a9a2e;
+    --c-green: #639922;
+    --c-teal: #1d9e75;
+    --c-violet: #7f77dd;
+    --c-plum: #a05acf;
+    --c-pink: #d4537e;
+    --c-stone: #888780;
+    --green: var(--c-green);
+    --yellow: var(--c-amber);
+    --red: var(--c-red);
+    --blue: var(--accent);
+    --shadow-pop: 0 14px 44px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
   }
 
   :root {
     interpolate-size: allow-keywords;
-    --font-ui: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --hairline: 0.5px;
     --radius-sm: 7px;
     --radius: 10px;
     --radius-lg: 14px;

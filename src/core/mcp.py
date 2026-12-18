@@ -1,86 +1,126 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import yaml
 from flask import Blueprint, jsonify, request
 
 from pkg.model.io import read_yaml
 
-from planner.model import Task
-from agenda.model import CalendarEntry
-import planner.service as planner
-import agenda.service as calendar
 import core.item.service as items
 import styling.service as styling
 import health.service as health
 import transactions.service as transactions
 from transactions.ledger import Ledger
 import messaging.service as messaging
+import plan.service as plan
 from core.oauth import valid_access_token
 
 PROTOCOL_VERSION = '2024-11-05'
 
 
-def _task_line(task: Task) -> str:
-    labels = ' '.join(f'#{label}' for label in task.labels)
-    return f'[{task.status}] {task.key}: {task.title}  {labels}'.rstrip()
+def _p(services):
+    return plan.snapshot(services.config)
 
 
-def _entry_line(entry: CalendarEntry) -> str:
-    when = ('every ' + entry.day) if entry.day else entry.date
-    link = f' -> {entry.task_key}' if entry.task_key else ''
-    return f'[{when}] {entry.key}: {entry.title or entry.key}{link}'
+def _session_line(p, s):
+    node = p.node(s.task)
+    kr = p.key_result_for(s.task)
+    tag = f' {kr[0].key}.{kr[1].key}' if kr else ''
+    return f'{s.id} [{"x" if s.done else " "}] {s.date} {s.slot or "-"} {s.lane} {s.task} "{node.title}"{tag}'
 
 
-def planner_add(services, title, labels=None, status='backlog', notes=''):
-    return _task_line(planner.add(title, labels, status, notes))
+def plan_tree(services, area=None, status=None, done=False):
+    p = _p(services)
+    lines = []
+    for epic in p.epics:
+        if (area and epic.area != area) or (status and epic.status != status):
+            continue
+        lines.append(f'{epic.area} | {epic.key} "{epic.name}" [{epic.status}] {p.progress(epic.key).tip}')
+        for child in p.node(epic.key).children:
+            nodes = [child] if child.kind == 'task' else child.children
+            if child.kind == 'sub':
+                lines.append(f'  {child.ref} "{child.title}" {p.progress(child.ref).tip}')
+            for t in nodes:
+                prog = p.task_progress(t.ref)
+                if prog.finished and not done:
+                    continue
+                est = f' est {t.task.estimate:g}h' if t.task.estimate else ''
+                lines.append(f'    {t.ref} "{t.title}"{est} [{p.section(t.ref)}] {prog.tip}')
+    return '\n'.join(lines) or '(empty)'
 
 
-def planner_move(services, key, status):
-    return _task_line(planner.move(key, status))
+def plan_days(services, start=None, end=None):
+    p = _p(services)
+    lo = datetime.fromisoformat(start).date() if start else p.today
+    hi = datetime.fromisoformat(end).date() if end else lo + timedelta(days=6)
+    lines = [_session_line(p, s) for s in p.sessions if lo <= s.date <= hi]
+    lines.append('routines:')
+    lines += [f'  {r.key} {r.area} {"/".join(r.days)} {r.slot} "{r.title}"' for r in p.rhythm.routines]
+    return '\n'.join(lines)
 
 
-def planner_edit(services, key, title=None, labels=None, status=None, notes=None):
-    return _task_line(planner.edit(key, title, labels, status, notes))
+def plan_quarter(services):
+    p = _p(services)
+    if not p.quarter:
+        return '(no quarter)'
+    lines = [f'{p.quarter.key} {p.quarter.name} {p.quarter.start}..{p.quarter.end}']
+    for o in p.quarter.objectives:
+        lines.append(f'{o.key} {o.name} ({o.weight}%) {p.objective_progress(o).tip}')
+        for kr in o.key_results:
+            lines.append(f'  {kr.key} "{kr.name}" {p.kr_progress(kr).tip} deadline {kr.deadline or "-"}')
+            for ref in kr.tasks:
+                node = p.nodes.get(ref)
+                state = 'DONE' if node and p.task_progress(ref).finished else 'open' if node else 'MISSING'
+                lines.append(f'    {ref} "{node.title if node else "?"}" {state}')
+    return '\n'.join(lines)
 
 
-def planner_check(services, key):
-    return _task_line(planner.check(key))
+def plan_kr_add_task(services, objective, kr, task, quarter=None):
+    q = plan.Quarter.objects.get(key=quarter) if quarter else _p(services).quarter
+    k = plan.kr_add_task(q.key, objective, kr, task)
+    return f'{objective}.{kr} now has {len(k.tasks)} tasks'
 
 
-def planner_rm(services, key):
-    planner.remove(key)
-    return f'Removed {key}'
+def plan_kr_remove_task(services, objective, kr, task, quarter=None):
+    q = plan.Quarter.objects.get(key=quarter) if quarter else _p(services).quarter
+    k = plan.kr_remove_task(q.key, objective, kr, task)
+    return f'{objective}.{kr} now has {len(k.tasks)} tasks'
 
 
-def planner_list(services, label=None, status=None):
-    return '\n'.join(_task_line(t) for t in planner.listing(label, status)) or '(no tasks)'
+def plan_add_epic(services, area, name, status='active', parent=''):
+    return plan.add_epic(area, name, status, parent)
 
 
-def calendar_add(services, title=None, day=None, date_=None, task=None, labels=None, notes='', milestone=False):
-    return _entry_line(calendar.add(title, day, date_, task, labels, notes, milestone))
+def plan_epic_status(services, key, status):
+    return f'{plan.set_epic_status(key, status).key} -> {status}'
 
 
-def calendar_edit(services, key, title=None, day=None, date_=None, task=None, labels=None, notes=None, order=None,
-                  milestone=None):
-    return _entry_line(calendar.edit(key, title, day, date_, task, labels, notes, order, milestone))
+def plan_add_task(services, parent, title, estimate=0, notes=''):
+    return plan.add_task(parent, title, estimate, notes)
 
 
-def calendar_check(services, key, week=None):
-    return _entry_line(calendar.check(key, week))
+def plan_edit_task(services, ref, title=None, estimate=None, notes=None, next=None):
+    t = plan.edit_task(ref, title, estimate, notes, next)
+    return f'{ref} "{t.title}" est {t.estimate:g}h{" next" if t.next else ""}'
 
 
-def calendar_uncheck(services, key, week=None):
-    return _entry_line(calendar.uncheck(key, week))
+def plan_add_session(services, task, date_, slot='', lane='focus'):
+    s = plan.add_session(task, datetime.fromisoformat(date_).date(), slot, lane)
+    return _session_line(_p(services), s)
 
 
-def calendar_rm(services, key):
-    calendar.remove(key)
-    return f'Removed {key}'
+def plan_move_session(services, session, date_=None, slot=None, lane=None):
+    s = plan.move_session(session, datetime.fromisoformat(date_).date() if date_ else None, slot, lane)
+    return _session_line(_p(services), s)
 
 
-def calendar_list(services):
-    return '\n'.join(_entry_line(e) for e in calendar.listing()) or '(no entries)'
+def plan_check(services, session, done=True):
+    return _session_line(_p(services), plan.set_session_done(session, done))
+
+
+def plan_rm_session(services, session):
+    plan.remove_session(session)
+    return f'removed {session}'
 
 
 def report(services):
@@ -231,28 +271,32 @@ _OBJ = {'type': 'object'}
 _ANY = {}
 
 TOOLS = [
-    ('planner_add', 'Add a task to the board.',
-     {'title': _STR, 'labels': _LABELS, 'status': _STR, 'notes': _STR}, ['title'], planner_add),
-    ('planner_move', 'Move a task to a status (backlog/next/done).',
-     {'key': _STR, 'status': _STR}, ['key', 'status'], planner_move),
-    ('planner_edit', 'Edit a task; only passed fields change.',
-     {'key': _STR, 'title': _STR, 'labels': _LABELS, 'status': _STR, 'notes': _STR}, ['key'], planner_edit),
-    ('planner_check', 'Mark a task done.', {'key': _STR}, ['key'], planner_check),
-    ('planner_rm', 'Remove a task.', {'key': _STR}, ['key'], planner_rm),
-    ('planner_list', 'List tasks, optionally filtered.',
-     {'label': _STR, 'status': _STR}, [], planner_list),
-    ('calendar_add', 'Add a calendar entry: day (recurring weekday) OR date_ (YYYY-MM-DD). A dated entry must '
-     'link a task, or set milestone=true for a record-only marker; recurring entries may be task-less.',
-     {'title': _STR, 'day': _STR, 'date_': _STR, 'task': _STR, 'labels': _LABELS, 'notes': _STR,
-      'milestone': _BOOL}, [], calendar_add),
-    ('calendar_edit', 'Edit a calendar entry; only passed fields change.',
-     {'key': _STR, 'title': _STR, 'day': _STR, 'date_': _STR, 'task': _STR, 'labels': _LABELS,
-      'notes': _STR, 'order': _INT, 'milestone': _BOOL}, ['key'], calendar_edit),
-    ('calendar_check', 'Mark an entry done (recurring: for the given/current ISO week).',
-     {'key': _STR, 'week': _STR}, ['key'], calendar_check),
-    ('calendar_uncheck', 'Mark an entry not done.', {'key': _STR, 'week': _STR}, ['key'], calendar_uncheck),
-    ('calendar_rm', 'Remove a calendar entry.', {'key': _STR}, ['key'], calendar_rm),
-    ('calendar_list', 'List all calendar entries.', {}, [], calendar_list),
+    ('plan_tree', 'Show epics, sub-epics and open tasks with refs and progress. Filter by area (life/work/growth) or '
+     'status (active/backlog); done=true also lists finished tasks.',
+     {'area': _STR, 'status': _STR, 'done': _BOOL}, [], plan_tree),
+    ('plan_days', 'List sessions (id, done, date, slot, lane, task ref, title, key result) between start and end '
+     '(ISO dates; default: the 7 days from today), then the routines.', {'start': _STR, 'end': _STR}, [], plan_days),
+    ('plan_quarter', 'Show the current quarter: objectives, key results with progress and deadlines, and each key result\'s tasks. '
+     'A key result is done when all its tasks are; an objective\'s progress is done tasks over all its key results\' tasks.', {}, [], plan_quarter),
+    ('plan_kr_add_task', 'Add a task (ref like epic/task) to a key result, e.g. objective O2, kr KR5. A task belongs to at most one key result.',
+     {'objective': _STR, 'kr': _STR, 'task': _STR, 'quarter': _STR}, ['objective', 'kr', 'task'], plan_kr_add_task),
+    ('plan_kr_remove_task', 'Remove a task from a key result.',
+     {'objective': _STR, 'kr': _STR, 'task': _STR, 'quarter': _STR}, ['objective', 'kr', 'task'], plan_kr_remove_task),
+    ('plan_add_epic', 'Add an epic to an area (life/work/growth), or a sub-epic when parent is an epic key.',
+     {'area': _STR, 'name': _STR, 'status': _STR, 'parent': _STR}, ['area', 'name'], plan_add_epic),
+    ('plan_epic_status', 'Set an epic active or backlog.', {'key': _STR, 'status': _STR}, ['key', 'status'], plan_epic_status),
+    ('plan_add_task', 'Add a task under an epic or sub-epic ref (e.g. side-project or side-project/blog). Estimate in hours.',
+     {'parent': _STR, 'title': _STR, 'estimate': _NUM, 'notes': _STR}, ['parent', 'title'], plan_add_task),
+    ('plan_edit_task', 'Edit a task; only passed fields change. next=true puts it in the Next section of the Epics tab '
+     '(unless it is done or in a current key result).',
+     {'ref': _STR, 'title': _STR, 'estimate': _NUM, 'notes': _STR, 'next': _BOOL}, ['ref'], plan_edit_task),
+    ('plan_add_session', 'Put a task on a day: date_ (YYYY-MM-DD), slot like 20-21, lane focus or side.',
+     {'task': _STR, 'date_': _STR, 'slot': _STR, 'lane': _STR}, ['task', 'date_'], plan_add_session),
+    ('plan_move_session', 'Move a session to another day, slot or lane.',
+     {'session': _STR, 'date_': _STR, 'slot': _STR, 'lane': _STR}, ['session'], plan_move_session),
+    ('plan_check', 'Tick a session done (done=false to untick). Tasks, epics and key results are worked out from sessions.',
+     {'session': _STR, 'done': _BOOL}, ['session'], plan_check),
+    ('plan_rm_session', 'Remove a session.', {'session': _STR}, ['session'], plan_rm_session),
     ('report', 'Return the full health plan (meals, nutrient targets, item pool) as JSON.', {}, [], report),
     ('profile', 'Return the health and styling profiles (context, goals, fit targets) as JSON — '
      'the personal context to ground health/shopping/styling decisions.', {}, [], profile),

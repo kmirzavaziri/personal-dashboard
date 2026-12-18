@@ -1,7 +1,7 @@
-PALETTE = (
-    'var(--c-clay)', 'var(--c-indigo)', 'var(--c-sage)', 'var(--c-rose)', 'var(--c-cyan)', 'var(--c-amber)', 'var(--c-plum)',
-    'var(--c-slate)', 'var(--c-coral)', 'var(--c-olive)', 'var(--c-mauve)', 'var(--c-pine)', 'var(--c-sand)', 'var(--blue)',
-)
+# The one categorical palette: 11 hues, none of them blue, so the accent stays unique.
+# The colours themselves are theme tokens (--c-<name>), with a shade per light/dark mode.
+PALETTE_NAMES = ('coral', 'violet', 'green', 'pink', 'amber', 'teal', 'plum', 'olive', 'sand', 'red', 'stone')
+PALETTE = tuple(f'var(--c-{name})' for name in PALETTE_NAMES)
 
 UNLABELED = 'General'
 

@@ -8,62 +8,6 @@
 {% macro thumb(item) %}{%- if item.image %}<img src="{{ item.image }}" class="thumb" alt="">{% endif %}{% endmacro %}
 {% macro goal_desc(description) %}{% set parts = description.split("·") | map("trim") | select | list %}{% if parts | length <= 1 %}{{ description }}{% else %}<ul class="goal-bullets">{% for p in parts %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
 
-{% block extra_css %}
-    {{ m.tooltip_css() }}
-    h4 { font-size: 0.82rem; font-weight: 600; color: var(--muted); margin: 1rem 0 0.4rem; }
-    td .badge { margin-left: 0.3rem; }
-    .badge.fish-conflict    { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
-    .badge.ctx-in-shower    { color: var(--c-slate); background: color-mix(in srgb, var(--c-slate) 14%, transparent); }
-    .badge.ctx-after-shower { color: var(--c-teal); background: color-mix(in srgb, var(--c-teal) 14%, transparent); }
-    .badge.ctx-before-sleep { color: var(--c-mauve); background: color-mix(in srgb, var(--c-mauve) 14%, transparent); }
-    .badge.ctx-in-clinic    { color: var(--c-sand); background: color-mix(in srgb, var(--c-sand) 14%, transparent); }
-    .thumb { width: 32px; height: 32px; object-fit: contain; vertical-align: middle; border-radius: var(--radius-sm); margin-right: 6px; background: #fff; }
-    .no-actual  { color: var(--muted); }
-    .plan-link  { color: inherit; text-decoration: none; }
-    @media (hover: hover) { .plan-link:hover { color: var(--accent); } }
-    .nowrap { white-space: nowrap; }
-    .goal-block { display: flex; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
-    .goal-block:last-child { border-bottom: none; }
-    .goal-category { flex: 0 0 13rem; font-weight: 600; color: var(--strong); font-size: 0.84rem; }
-    .goal-desc { flex: 1; color: var(--muted); font-size: 0.84rem; }
-    .goal-bullets { margin: 0; padding-left: 1.1rem; }
-    .goal-bullets li { margin-bottom: 0.2rem; }
-    .routine-alt { display: block; margin-top: 0.35rem; }
-    .routine-phase { color: var(--strong); font-size: 0.92rem; font-weight: 600; margin: 1.4rem 0 0.3rem; }
-    .routine-phase:first-child { margin-top: 0.2rem; }
-    .routine-section-heading { color: var(--muted); font-size: 0.78rem; font-weight: 500; margin: 0.9rem 0 0.3rem; }
-    .routine-variants { display: flex; gap: 1rem; }
-    .routine-variants table { flex: 1; }
-    .routine-subtotal { color: var(--muted); font-size: 0.8rem; padding: 0.3rem 0.2rem; }
-    .care-name { font-weight: 600; width: 12rem; }
-    .phase { margin-bottom: 0.8rem; padding: 0.85rem 1rem; }
-    .why { color: var(--muted); font-size: 0.82rem; margin-bottom: 0.7rem; border-left: 2px solid var(--border-strong); padding-left: 0.7rem; }
-    .why strong { color: var(--text); }
-    .phase ol { padding-left: 1.3rem; }
-    .phase ol li { margin-bottom: 0.4rem; font-size: 0.86rem; }
-    .phase ol li .note { display: block; background: none; padding: 0; color: var(--muted); font-size: 0.8rem; margin: 0.15rem 0 0; }
-    .phase ol li .note.wa-msg {
-      background: color-mix(in srgb, var(--green) 10%, transparent); border-radius: var(--radius-sm);
-      padding: 0.6rem 0.8rem; color: var(--green); margin: 0.5rem 0 0.2rem; white-space: pre-wrap;
-    }
-    .clinics { display: flex; flex-direction: column; margin-top: 0.4rem; }
-    .clinic-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); font-size: 0.84rem; }
-    .clinic-row:last-child { border-bottom: none; }
-    .clinic-name { flex: 1; color: var(--strong); }
-    .clinic-tags { color: var(--muted); font-size: 0.78rem; flex: 1; }
-    .wa-link { color: var(--green); text-decoration: none; white-space: nowrap; }
-    .wa-link.web { color: var(--accent); }
-    .wa-link:hover { text-decoration: underline; }
-    @media (max-width: 900px) {
-      .routine-variants { flex-direction: column; gap: 0.5rem; }
-    }
-    @media (max-width: 600px) {
-      .goal-block { flex-direction: column; gap: 0.2rem; }
-      .goal-category { flex-basis: auto; }
-      .clinic-row { flex-wrap: wrap; gap: 0.2rem 0.75rem; }
-      .clinic-name, .clinic-tags { flex-basis: 100%; }
-    }
-{% endblock %}
 
 {% block content %}
 
@@ -108,7 +52,7 @@
           {%- for it, count in row.slots.get(occ, []) | group_items -%}
           <span class="has-tooltip"><a href="/shopping#item-{{ it.key }}" class="plan-link">{{ thumb(it) }}{{ it.short_name }}{% if count > 1 %} ×{{ count }}{% endif %}</a><span class="tooltip-box">{{ m.nutrient_block(it, true) }}</span></span>{% if not loop.last %}<br>{% endif %}
           {%- endfor -%}
-          {%- if occ == 'lunch' and row.fish_conflict %} <span class="badge fish-conflict">fish day</span>{% endif -%}
+          {%- if occ == 'lunch' and row.fish_conflict %} <span class="badge tone-red">fish day</span>{% endif -%}
         </td>
         {%- endfor -%}
         <td class="num muted nowrap">{{ row.nutrition.protein_g | round | int }}P · {{ row.nutrition.net_carbs_g | round | int }}C · {{ row.nutrition.calories | round | int }}k</td>
@@ -235,7 +179,7 @@
       <tr class="category-heading-row"><td colspan="4"><strong>{{ cat }}</strong></td></tr>
       {% for item in care_guide if item.category == cat %}
       <tr>
-        <td class="care-name">{{ item.short_name or item.name }}{%- if item.context %} <span class="badge ctx-{{ item.context | replace(' ', '-') }}">{{ item.context }}</span>{%- endif %}</td>
+        <td class="care-name">{{ item.short_name or item.name }}{%- if item.context %} <span class="badge tone-{{ {'in shower': 'stone', 'after shower': 'teal', 'before sleep': 'pink', 'in clinic': 'sand'}.get(item.context, 'muted') }}">{{ item.context }}</span>{%- endif %}</td>
         <td class="muted">{{ item.does }}</td>
         <td class="muted">{{ item.apply }}</td>
         <td class="muted">{{ item.expect }}</td>
@@ -290,9 +234,9 @@
   <h4>{{ cg.label }}</h4>
   <div class="clinics">
     {% for c in clinics[cg.key] %}
-    <div class="clinic-row">
-      <span class="clinic-name">{{ c.name }}</span>
-      <span class="clinic-tags">{{ c.tags | join(" · ") }}</span>
+    <div class="list-row">
+      <span class="grow" style="color: var(--strong)">{{ c.name }}</span>
+      <span class="grow meta">{{ c.tags | join(" · ") }}</span>
       {% if c.whatsapp %}<a class="wa-link" href="{{ c.whatsapp }}" target="_blank">WhatsApp →</a>{% endif %}
       {% if c.website %}<a class="wa-link web" href="{{ c.website }}" target="_blank">Web →</a>{% endif %}
     </div>

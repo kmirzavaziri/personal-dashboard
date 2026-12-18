@@ -1,0 +1,7 @@
+# rhythm
+key: rhythm
+routines:
+- {key: water-plants, area: life, title: Water the plants, days: [sat], slot: 9-9:15}
+- {key: inbox-zero, area: work, title: Inbox zero, days: [mon, thu], slot: 9-9:30}
+milestones:
+- {title: Project kick-off, date: 2027-01-04, area: growth}

@@ -1,0 +1,8 @@
+# home
+key: home
+area: life
+name: Home
+order: 10
+tasks:
+- {id: fix-the-bike, title: Fix the bike}
+- {id: renew-passport, title: Renew passport, next: true}

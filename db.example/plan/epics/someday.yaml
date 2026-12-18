@@ -1,0 +1,8 @@
+# someday
+key: someday
+area: growth
+name: Someday
+status: backlog
+order: 20
+tasks:
+- {id: learn-piano, title: Learn piano}

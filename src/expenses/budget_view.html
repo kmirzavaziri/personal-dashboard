@@ -1,7 +1,7 @@
-{% macro state(name) %}<span class="state state-{{ name | replace(' ', '-') }}">{{ name | capitalize }}</span>{% endmacro %}
+{% macro state(name) %}<span class="badge tone-{{ {'on pace': 'green', 'paid': 'green', 'ahead': 'yellow', 'due': 'yellow', 'part paid': 'yellow', 'over': 'red'}.get(name, 'muted') }}">{{ name | capitalize }}</span>{% endmacro %}
 
 {% macro progress(spent, budget, expected, tone) %}
-<div class="paced"><div class="bar thin toned" style="--tone: {{ tone }}"><span style="width: {{ [spent / budget * 100, 100] | min if budget > 0 else (100 if spent > 0 else 0) }}%"></span></div>{% if budget > 0 and expected < budget %}<i class="pace" style="left: {{ expected / budget * 100 }}%" title="Expected by today: {{ expected | fmt }}"></i>{% endif %}</div>
+<div class="paced"><div class="bar thin" style="--tone: {{ tone }}"><span style="width: {{ [spent / budget * 100, 100] | min if budget > 0 else (100 if spent > 0 else 0) }}%"></span></div>{% if budget > 0 and expected < budget %}<i class="pace" style="left: {{ expected / budget * 100 }}%" title="Expected by today: {{ expected | fmt }}"></i>{% endif %}</div>
 {% endmacro %}
 
 {% macro when(at) %}{{ at.strftime('%b %-d') }}{% endmacro %}
@@ -30,8 +30,8 @@ Paid {{ when(line.last_paid) }}{% if line.state == 'over' %}, {{ (line.spent - l
 {% set paced_spent = overview.paced | sum(attribute='spent') %}
 {% set paced_expected = overview.paced | sum(attribute='expected') %}
 <div class="budget-summary">
-  <div><span class="muted">{{ overview.period.name }} · day {{ overview.period.elapsed_days }} of {{ overview.period.length_days }}</span><strong>{{ dh }}{{ overview.spent | fmt }}</strong><span class="muted">of {{ overview.budget | fmt }} budgeted</span></div>
-  <div><span class="muted">Day-to-day spending</span><strong>{{ dh }}{{ paced_spent | fmt }}</strong><span class="muted">{% if paced_spent > paced_expected %}{{ (paced_spent - paced_expected) | fmt }} ahead of pace{% else %}{{ (paced_expected - paced_spent) | fmt }} under pace{% endif %} · {{ overview.daily_left | fmt }} / day left</span></div>
+  <div class="tile"><span class="muted">{{ overview.period.name }} · day {{ overview.period.elapsed_days }} of {{ overview.period.length_days }}</span><strong>{{ dh }}{{ overview.spent | fmt }}</strong><span class="muted">of {{ overview.budget | fmt }} budgeted</span></div>
+  <div class="tile"><span class="muted">Day-to-day spending</span><strong>{{ dh }}{{ paced_spent | fmt }}</strong><span class="muted">{% if paced_spent > paced_expected %}{{ (paced_spent - paced_expected) | fmt }} ahead of pace{% else %}{{ (paced_expected - paced_spent) | fmt }} under pace{% endif %} · {{ overview.daily_left | fmt }} / day left</span></div>
 </div>
 {% endmacro %}
 

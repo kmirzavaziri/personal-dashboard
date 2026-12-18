@@ -6,14 +6,6 @@
 {% block heading %}Shopping list{% endblock %}
 {% block max_width %}1000px{% endblock %}
 
-{% block extra_css %}
-  {{ m.tooltip_css() }}
-  .tt-plain { cursor: default; }
-  .tt-right { left: auto; right: 0; text-align: left; }
-  .tt-head { border-bottom: 1px solid var(--border); margin-bottom: 0.3rem; padding-bottom: 0.3rem; }
-  .nowrap { white-space: nowrap; }
-  .srv { font-size: 0.8rem; }
-{% endblock %}
 
 {% block content %}
 <section>
@@ -47,7 +39,7 @@
     {% endif %}
     <tr id="item-{{ item.key }}">
       <td class="thumb-col">
-        {%- if item.image -%}<img src="{{ item.image }}" alt="">{%- endif -%}
+        {%- if item.image -%}<img src="{{ item.image }}" class="thumb lg" alt="">{%- endif -%}
       </td>
       <td>
         {%- if item.metadata.edible.nutrition -%}
@@ -57,9 +49,9 @@
       <td class="num">
         {%- set item_refs = refs.get(item.key, []) -%}
         {%- if item.items_per_month is not none -%}
-        <span class="has-tooltip tt-plain">{{ item.items_per_month | fmt_freq }}
-          <span class="tooltip-box tt-right">
-            <div class="nut-row tt-head">
+        <span class="has-tooltip plain">{{ item.items_per_month | fmt_freq }}
+          <span class="tooltip-box right">
+            <div class="nut-row tip-head">
               <span class="nut-label">Per week</span>
               <span class="nut-val">
                 {%- if item.items_per_week is not none -%}~{{ item.items_per_week | round(1) }}×{%- endif -%}
@@ -77,8 +69,8 @@
       </td>
       <td class="num">
         {%- if item.price_per_month is not none or item.price_per_protein_g is not none -%}
-        <span class="has-tooltip tt-plain">{{ item.price | fmt_price }}
-          <span class="tooltip-box tt-right">
+        <span class="has-tooltip plain">{{ item.price | fmt_price }}
+          <span class="tooltip-box right">
             {%- if item.price_per_serving is not none -%}
             <div class="nut-row"><span class="nut-label">Per serving</span><span class="nut-val">{{ item.price_per_serving | fmt_price }}</span></div>
             {%- endif -%}
@@ -103,7 +95,7 @@
         {%- if item.url -%}
         <a href="{{ item.url }}" target="_blank" rel="noopener" class="link">{{ item.url | fmt_store }}</a>
         {%- set src = item.chosen_source -%}
-        {%- if src and src.servings_per_item -%}<span class="muted srv"> ({{ src.servings_per_item }} srv)</span>{%- endif -%}
+        {%- if src and src.servings_per_item -%}<span class="muted small"> ({{ src.servings_per_item }} srv)</span>{%- endif -%}
         {%- else -%}<span class="muted">—</span>{%- endif -%}
       </td>
     </tr>
@@ -140,7 +132,7 @@
   <tbody>
     {% for key, item in gear.items() %}
     <tr>
-      <td class="thumb-col">{%- if item.image -%}<img src="{{ item.image }}" alt="">{%- endif -%}</td>
+      <td class="thumb-col">{%- if item.image -%}<img src="{{ item.image }}" class="thumb lg" alt="">{%- endif -%}</td>
       <td>{{ item.short_name }}</td>
       <td class="num">{% if item.price %}{{ item.price | fmt_price }}{% else %}—{% endif %}</td>
       <td>{{ st.status_select('durable', '/api/gear', key, item.status) }}</td>

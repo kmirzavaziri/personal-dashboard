@@ -12,7 +12,6 @@
       font-size: 0.875rem;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
-      font-feature-settings: 'cv11', 'ss01';
       margin: 0;
       min-height: 100vh;
     }
@@ -24,7 +23,7 @@
       padding: calc(0.6rem + env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) 0.6rem max(var(--pad), env(safe-area-inset-left));
       background: color-mix(in srgb, var(--bg) 88%, transparent);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
+      border-bottom: var(--hairline) solid var(--border);
     }
     .crumbs a { color: var(--muted); text-decoration: none; transition: color 0.15s ease; }
     .crumbs a:hover { color: var(--strong); }
@@ -47,7 +46,6 @@
     @media (max-width: 900px) { body { --pad: 1rem; } }
     @media (max-width: 600px) { body { --pad: 0.8rem; } }
 
-    {% block extra_css %}{% endblock %}
   </style>
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -166,7 +164,7 @@
       trigger.setAttribute('aria-haspopup', 'listbox');
       trigger.setAttribute('aria-expanded', 'false');
       if (select.getAttribute('aria-label')) trigger.setAttribute('aria-label', select.getAttribute('aria-label'));
-      trigger.innerHTML = (toned ? '<span class="dd-dot"></span>' : '') + '<span class="dd-label"></span>' + CHEVRON;
+      trigger.innerHTML = (toned ? '<span class="dot"></span>' : '') + '<span class="dd-label"></span>' + CHEVRON;
       trigger.disabled = select.disabled;
       select.parentNode.insertBefore(wrap, select);
       wrap.appendChild(select);
@@ -209,7 +207,7 @@
         row.innerHTML = CHECK;
         if (option.dataset.tone) {
           var dot = document.createElement('span');
-          dot.className = 'dd-dot';
+          dot.className = 'dot';
           dot.style.setProperty('--tone', option.dataset.tone);
           row.appendChild(dot);
         }
@@ -490,6 +488,22 @@
       button.disabled = false;
       button.removeAttribute('aria-busy');
     });
+  };
+
+  // Re-render the current page on the server and swap in only the given parts, keeping
+  // the page frame, open tabs, filters and scroll position. Listeners should be delegated.
+  window.refreshParts = function (selectors) {
+    return fetch(location.pathname + location.search, { headers: { 'X-Requested-With': 'refresh' } })
+      .then(function (r) { if (!r.ok) throw new Error('Refresh failed'); return r.text(); })
+      .then(function (html) {
+        var next = new DOMParser().parseFromString(html, 'text/html');
+        selectors.forEach(function (selector) {
+          var now = document.querySelectorAll(selector), fresh = next.querySelectorAll(selector);
+          now.forEach(function (el, i) { if (fresh[i]) el.innerHTML = fresh[i].innerHTML; });
+        });
+        document.dispatchEvent(new CustomEvent('parts:refreshed'));
+      })
+      .catch(function () { location.reload(); });
   };
 
   window.api = function (url, method, body) {

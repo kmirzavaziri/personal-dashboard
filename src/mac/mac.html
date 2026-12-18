@@ -4,34 +4,10 @@
 {% block max_width %}600px{% endblock %}
 {% block heading %}My Mac{% endblock %}
 
-{% block extra_css %}
-    .state { font-size: 1.05rem; font-weight: 600; color: var(--strong); display: flex; align-items: center; }
-    .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.55rem; }
-    .dot.on { background: var(--green); }
-    .dot.off { background: var(--faint); }
-    .remaining { color: var(--muted); font-size: 0.82rem; margin-top: 0.25rem; }
-    .btns { display: flex; gap: 0.5rem; margin-top: 0.85rem; }
-    .btns:empty { display: none; }
-    .btns .btn { flex: 1; }
-    .run-form { display: flex; flex-direction: column; gap: 0.5rem; }
-    .run-form .btns { margin-top: 0.1rem; }
-    .run-form .btns .btn { flex: none; min-width: 6rem; }
-    .run-form input { width: 100%; }
-    .run-form input#runCmd { font-family: var(--font-mono); }
-    .sess { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.4rem; border-top: 1px solid var(--border); text-decoration: none; color: var(--text); border-radius: var(--radius-sm); }
-    .sess:first-child { border-top: none; }
-    @media (hover: hover) { .sess:hover { background: var(--hover); } }
-    .sess .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 0.8rem; color: var(--strong); }
-    .sess .age { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-    .badge.working { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
-    .badge.perm { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); }
-    .run-err { color: var(--red); font-size: 0.8rem; }
-    .run-err:empty { display: none; }
-{% endblock %}
 
 {% block content %}
 <section>
-  <div class="state"><span id="dot" class="dot off"></span><span id="stateText">…</span></div>
+  <div class="status-line"><span id="dot" class="dot"></span><span id="stateText">…</span></div>
   <div class="remaining" id="remaining"></div>
   <div class="btns" id="btns"></div>
 </section>
@@ -39,7 +15,7 @@
 <section>
   <div class="section-head"><h2>Run a command</h2></div>
   <div class="run-form">
-    <input id="runCmd" placeholder="Command, e.g. claude" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <input id="runCmd" class="mono" placeholder="Command, e.g. claude" autocapitalize="off" autocorrect="off" spellcheck="false">
     <input id="runCwd" placeholder="Working directory (optional, defaults to home)" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="run-err" id="runErr"></div>
     <div class="btns"><button id="runBtn" class="btn btn-primary">Run</button></div>
@@ -65,8 +41,8 @@
   }
 
   function tag(sess) {
-    if (sess.working) return '<span class="badge working">Working</span>';
-    if (sess.event === "PermissionRequest") return '<span class="badge perm">Needs permission</span>';
+    if (sess.working) return '<span class="badge tone-green">Working</span>';
+    if (sess.event === "PermissionRequest") return '<span class="badge tone-yellow">Needs permission</span>';
     return '<span class="badge">Idle</span>';
   }
 
@@ -75,7 +51,7 @@
       const r = await macFetch("/api/mac/status");
       if (!r.ok) { document.getElementById("stateText").textContent = "No access"; return; }
       const s = await r.json();
-      document.getElementById("dot").className = "dot " + (s.on ? "on" : "off");
+      document.getElementById("dot").className = "dot" + (s.on ? " tone-green" : "");
       document.getElementById("stateText").textContent =
         s.on ? (s.working ? "Awake · sessions active" : "Awake · idle") : "Released";
       const power = s.power === "ac" ? "on external power" : "on battery — may deep-idle when bagged";
@@ -104,9 +80,9 @@
         el.innerHTML = '<div class="empty">None tracked</div>';
       } else {
         el.innerHTML = s.sessions.map(x =>
-          '<a class="sess" href="/mac/term?sock=' + encodeURIComponent(x.sock) + '">' +
-          '<span class="name">' + x.id + '</span>' +
-          tag(x) + '<span class="age">' + fmtDur(x.age) + '</span>' +
+          '<a class="list-row" href="/mac/term?sock=' + encodeURIComponent(x.sock) + '">' +
+          '<span class="grow ellipsis mono">' + x.id + '</span>' +
+          tag(x) + '<span class="meta">' + fmtDur(x.age) + '</span>' +
           '</a>'
         ).join("");
       }

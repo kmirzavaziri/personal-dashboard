@@ -1,7 +1,7 @@
 # Personal Dashboard
 
 A self-hostable personal dashboard — health & nutrition plan, shopping list, styling,
-budget, and a task manager + calendar — served as a small Flask app backed by plain YAML
+budget, and a day-by-day plan of life, work and growth — served as a small Flask app backed by plain YAML
 files. No database: your data is **files in git**, which makes it versioned, portable, and
 impossible to lose to a dead server.
 
@@ -11,8 +11,8 @@ impossible to lose to a dead server.
 > and pushes changes back (debounced). Lose the host → redeploy, never lose data.
 
 ## Features
-- **Task manager** (kanban: Backlog / To Pick / Planned / Missed / Done) + **Calendar**
-  (recurring + one-off, linked to tasks).
+- **Plan**: Life · Work · Growth epics with tasks, sessions placed on days (Focus / Side) and routines, a quarter of
+  objectives and key results that link into any epic or task, plus Backlog and Done. Only sessions are ticked; the rest is worked out.
 - **Health plan** (weekly meals, nutrient targets, routines, gym, skincare), **Shopping list**
   (with live store price/stock), **Styling** pipeline, **Budget**.
 - Glass UI, mobile-friendly, collapsible sections, PWA installable.

@@ -1,0 +1,7 @@
+# platform
+key: platform
+area: work
+name: Platform
+order: 10
+tasks:
+- {id: faster-ci, title: Cut CI time in half, estimate: 12}

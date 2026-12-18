@@ -1,0 +1,26 @@
+# sample-quarter
+key: sample-quarter
+name: Sample quarter
+start: 2027-01-04
+end: 2027-03-28
+objectives:
+- key: O1
+  name: Ship a side project
+  weight: 60
+  key_results:
+  - key: KR1
+    name: Spec written
+    tasks: [side-project/spec]
+    deadline: 2027-01-10
+  - key: KR2
+    name: 2 blog posts
+    tasks: [side-project/blog/post-1, side-project/blog/post-2]
+    deadline: 2027-03-28
+- key: O2
+  name: Faster delivery at work
+  weight: 40
+  key_results:
+  - key: KR1
+    name: CI under 10 minutes
+    tasks: [platform/faster-ci]
+    deadline: 2027-02-28

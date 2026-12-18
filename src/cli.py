@@ -18,11 +18,9 @@ _PAGES = {
     'styling':  'styling.view',
     'expenses': 'expenses.view',
     'mac':      'mac.view',
-    'planner':  'planner.view',
-    'calendar': 'agenda.view',
     'training': 'training.view',
     'checklists': 'checklists.view',
-    'topics': 'topics.view',
+    'plan':     'plan.view',
 }
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help='Personal dashboard CLI')
