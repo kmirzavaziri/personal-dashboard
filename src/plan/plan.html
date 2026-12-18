@@ -9,7 +9,7 @@
 {% macro task_card(item) -%}
 <button type="button" class="card row-layout tone-{{ item.tone }}{{ ' is-done' if item.done else '' }}" data-task="{{ item.task }}" data-epic="{{ item.epic }}" data-objective="{{ item.objective }}">
   <span class="card-edge"></span>
-  <span class="card-main"><span class="card-body"><span class="card-title">{{ item.title }}</span></span>{% if item.footer %}<span class="card-foot">{{ item.footer }}</span>{% endif %}</span>
+  <span class="card-main"><span class="card-body"><span class="card-title">{{ item.title }}</span>{% if item.pills %}<span class="card-pills">{% for p in item.pills %}<span class="card-pill">{{ p }}</span>{% endfor %}</span>{% endif %}</span></span>
 </button>
 {%- endmacro %}
 

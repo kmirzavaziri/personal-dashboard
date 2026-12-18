@@ -36,7 +36,7 @@ class Item:
     session: str = ''  # session id
     task: str = ''  # task ref, opens the task modal
     routine: str = ''  # routine key, opens the routine modal
-    footer: str = ''
+    pills: list[str] = field(default_factory=list)
     done: bool = False
     tone: str = 'faint'  # edge colour: the objective's, or neutral outside the quarter's key results
     epic: str = ''  # epic key, for the Days filter
@@ -116,7 +116,7 @@ class Builder:
         parts += badge.label.split('·') if badge else [node.epic.name] + ([node.sub.name] if node.sub else [])
         found = self.plan.key_result_for(session.task)
         return Item(title=node.title, area=node.epic.area, slot=slot_label(session.slot), badge=badge,
-                    session=session.id, task=session.task, footer=' · '.join(parts),
+                    session=session.id, task=session.task, pills=parts,
                     epic=node.epic.key, objective=found[0].key if found else '',
                     tone=OBJECTIVE_TONES[(self.objective_index[found[0].key] - 1) % len(OBJECTIVE_TONES)] if found
                     else self.epic_tone[node.epic.key])
@@ -145,7 +145,7 @@ class Builder:
             for r in sorted(plan.rhythm.routines, key=lambda r: _start(r.slot)):
                 if weekday in r.days:
                     row.routine.append(Item(title=r.title, area=r.area, slot=slot_label(r.slot), routine=r.key,
-                                            footer=slot_label(r.slot), done=day in r.done))
+                                            pills=[p for p in [slot_label(r.slot)] if p], done=day in r.done))
             rows.append(row)
             day += timedelta(days=1)
         return (missed if missed.focus or missed.side else None), rows

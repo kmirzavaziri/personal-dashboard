@@ -19,7 +19,7 @@
   <div class="card-img-placeholder">{{ item.metadata.clothing.category or 'No image' }}</div>
   {% endif %}
   <div class="card-body">
-    {% if item.metadata.clothing.brand %}<span class="badge" style="--tone: {{ brand_colors.get(item.metadata.clothing.brand) or 'var(--muted)' }}; font-weight: 600">{{ item.metadata.clothing.brand }}</span>{% endif %}
+    {% if item.metadata.clothing.brand %}<span class="badge" style="--tone: {{ brand_colors.get(item.metadata.clothing.brand) or 'var(--muted)' }}; font-weight: 700">{{ item.metadata.clothing.brand }}</span>{% endif %}
     <div class="card-title">
       <a href="{{ item.url }}" target="_blank" rel="noopener">{{ item.name }} ↗</a>
     </div>
