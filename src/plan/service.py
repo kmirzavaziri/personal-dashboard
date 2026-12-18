@@ -330,3 +330,117 @@ def kr_remove_task(quarter_key: str, objective_key: str, kr_key: str, task_ref: 
     kr.tasks = [ref for ref in kr.tasks if ref != task_ref]
     quarter.save()
     return kr
+
+
+def _quarter_objective(quarter: Quarter, objective_key: str) -> Objective:
+    objective = next((o for o in quarter.objectives if o.key == objective_key), None)
+    if objective is None:
+        raise KeyError(f'No objective {objective_key} in {quarter.key}')
+    return objective
+
+
+def edit_kr(quarter_key: str, objective_key: str, kr_key: str, name: str | None = None,
+            deadline: date | None | str = '') -> KeyResult:
+    quarter = Quarter.objects.get(key=quarter_key)
+    kr = _key_result(quarter, objective_key, kr_key)
+    if name is not None:
+        kr.name = name
+    if deadline != '':
+        kr.deadline = deadline
+    quarter.save()
+    return kr
+
+
+def add_kr(quarter_key: str, objective_key: str, name: str, deadline: date | None = None) -> KeyResult:
+    quarter = Quarter.objects.get(key=quarter_key)
+    objective = _quarter_objective(quarter, objective_key)
+    used = {int(kr.key[2:]) for kr in objective.key_results if kr.key[2:].isdigit()}
+    kr = KeyResult(key=f'KR{max(used, default=0) + 1}', name=name, deadline=deadline)
+    objective.key_results.append(kr)
+    quarter.save()
+    return kr
+
+
+def remove_kr(quarter_key: str, objective_key: str, kr_key: str) -> KeyResult:
+    quarter = Quarter.objects.get(key=quarter_key)
+    objective = _quarter_objective(quarter, objective_key)
+    kr = _key_result(quarter, objective_key, kr_key)
+    objective.key_results.remove(kr)
+    quarter.save()
+    return kr
+
+
+def _task_holder(ref: str) -> tuple[Epic, Epic | SubEpic, Task]:
+    parts = ref.split('/')
+    if len(parts) not in (2, 3):
+        raise KeyError(f'{ref!r} is not a task ref')
+    epic = Epic.objects.get(key=parts[0])
+    holder = epic if len(parts) == 2 else next((s for s in epic.subs if s.key == parts[1]), None)
+    task = next((t for t in holder.tasks if t.id == parts[-1]), None) if holder else None
+    if task is None:
+        raise KeyError(f'No task {ref!r}')
+    return epic, holder, task
+
+
+def _quarters_listing(task_ref: str) -> list[str]:
+    return [f'{q.key}.{o.key}.{kr.key}' for q in Quarter.objects.all() for o in q.objectives
+            for kr in o.key_results if task_ref in kr.tasks]
+
+
+def remove_task(ref: str) -> Task:
+    epic, holder, task = _task_holder(ref)
+    sessions = [s.id for m in SessionMonth.objects.all() for s in m.sessions if s.task == ref]
+    if sessions:
+        raise ValueError(f'{ref!r} has {len(sessions)} sessions; remove them first: {", ".join(sessions)}')
+    listed = _quarters_listing(ref)
+    if listed:
+        raise ValueError(f'{ref!r} is in {", ".join(listed)}; remove it from the key result first')
+    holder.tasks.remove(task)
+    epic.save()
+    return task
+
+
+def move_task(ref: str, parent_ref: str) -> str:
+    epic, holder, task = _task_holder(ref)
+    target_key, _, sub_key = parent_ref.partition('/')
+    target_epic = epic if target_key == epic.key else Epic.objects.get(key=target_key)
+    target = target_epic if not sub_key else next((s for s in target_epic.subs if s.key == sub_key), None)
+    if target is None:
+        raise KeyError(f'No sub-epic {parent_ref!r}')
+    new_ref = f'{parent_ref}/{task.id}'
+    if new_ref == ref:
+        return ref
+    if any(t.id == task.id for t in target.tasks):
+        raise ValueError(f'{new_ref!r} already exists')
+    holder.tasks.remove(task)
+    target.tasks.append(task)
+    epic.save()
+    if target_epic is not epic:
+        target_epic.save()
+    for month in SessionMonth.objects.all():
+        moved = [s for s in month.sessions if s.task == ref]
+        for session in moved:
+            session.task = new_ref
+        if moved:
+            month.save()
+    for quarter in Quarter.objects.all():
+        listed = [kr for o in quarter.objectives for kr in o.key_results if ref in kr.tasks]
+        for kr in listed:
+            kr.tasks = [new_ref if r == ref else r for r in kr.tasks]
+        if listed:
+            quarter.save()
+    return new_ref
+
+
+def rename_epic(ref: str, name: str) -> str:
+    epic_key, _, sub_key = ref.partition('/')
+    epic = Epic.objects.get(key=epic_key)
+    if sub_key:
+        sub = next((s for s in epic.subs if s.key == sub_key), None)
+        if sub is None:
+            raise KeyError(f'No sub-epic {ref!r}')
+        sub.name = name
+    else:
+        epic.name = name
+    epic.save()
+    return ref

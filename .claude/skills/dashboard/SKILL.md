@@ -66,7 +66,7 @@ The normal path. Prefer it for anything the tools express.
 
 - **Reads (always safe, anytime):** `report`, `profile`, `item_get`, `item_list`,
   `plan_tree`, `plan_days`, `plan_quarter`, `styling_*` reads.
-- **Writes:** `item_*`, `plan_*` (add epic/task/session, move, check, remove),
+- **Writes:** `item_*`, `plan_*` (add, edit, move and remove epics, tasks, sessions and key results; check),
   `styling_*`.
 - MCP writes land on the **server's** working copy and are committed by the
   server's timer. To make them durable immediately (and before any local editing),

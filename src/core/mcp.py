@@ -87,6 +87,43 @@ def plan_kr_remove_task(services, objective, kr, task, quarter=None):
     return f'{objective}.{kr} now has {len(k.tasks)} tasks'
 
 
+def _quarter_key(services, quarter):
+    return quarter or _p(services).quarter.key
+
+
+def _deadline(value):
+    if value is None:
+        return ''
+    return datetime.fromisoformat(value).date() if value else None
+
+
+def plan_edit_kr(services, objective, kr, name=None, deadline=None, quarter=None):
+    k = plan.edit_kr(_quarter_key(services, quarter), objective, kr, name, _deadline(deadline))
+    return f'{objective}.{k.key} "{k.name}" deadline {k.deadline or "-"}'
+
+
+def plan_add_kr(services, objective, name, deadline=None, quarter=None):
+    k = plan.add_kr(_quarter_key(services, quarter), objective, name, _deadline(deadline) or None)
+    return f'{objective}.{k.key} "{k.name}" deadline {k.deadline or "-"}'
+
+
+def plan_remove_kr(services, objective, kr, quarter=None):
+    k = plan.remove_kr(_quarter_key(services, quarter), objective, kr)
+    return f'removed {objective}.{k.key} "{k.name}" ({len(k.tasks)} tasks stay in their epics)'
+
+
+def plan_rm_task(services, ref):
+    return f'removed {ref} "{plan.remove_task(ref).title}"'
+
+
+def plan_move_task(services, ref, parent):
+    return f'{ref} -> {plan.move_task(ref, parent)} (sessions and key results follow)'
+
+
+def plan_rename_epic(services, ref, name):
+    return f'{plan.rename_epic(ref, name)} "{name}"'
+
+
 def plan_add_epic(services, area, name, status='active', parent=''):
     return plan.add_epic(area, name, status, parent)
 
@@ -276,6 +313,18 @@ TOOLS = [
      {'objective': _STR, 'kr': _STR, 'task': _STR, 'quarter': _STR}, ['objective', 'kr', 'task'], plan_kr_add_task),
     ('plan_kr_remove_task', 'Remove a task from a key result.',
      {'objective': _STR, 'kr': _STR, 'task': _STR, 'quarter': _STR}, ['objective', 'kr', 'task'], plan_kr_remove_task),
+    ('plan_edit_kr', 'Rename a key result or change its deadline (YYYY-MM-DD; empty string clears it); only passed fields change.',
+     {'objective': _STR, 'kr': _STR, 'name': _STR, 'deadline': _STR, 'quarter': _STR}, ['objective', 'kr'], plan_edit_kr),
+    ('plan_add_kr', 'Add a key result to an objective (gets the next KR number); link tasks with plan_kr_add_task.',
+     {'objective': _STR, 'name': _STR, 'deadline': _STR, 'quarter': _STR}, ['objective', 'name'], plan_add_kr),
+    ('plan_remove_kr', 'Remove a key result from an objective; its tasks stay in their epics.',
+     {'objective': _STR, 'kr': _STR, 'quarter': _STR}, ['objective', 'kr'], plan_remove_kr),
+    ('plan_rm_task', 'Delete a task. Refused while it has sessions or is in a key result; remove those first.',
+     {'ref': _STR}, ['ref'], plan_rm_task),
+    ('plan_move_task', 'Move a task to another epic or sub-epic (parent like passport or passport/prep); its sessions and key results follow the new ref.',
+     {'ref': _STR, 'parent': _STR}, ['ref', 'parent'], plan_move_task),
+    ('plan_rename_epic', 'Rename an epic or sub-epic (ref like passport or passport/prep); refs stay the same.',
+     {'ref': _STR, 'name': _STR}, ['ref', 'name'], plan_rename_epic),
     ('plan_add_epic', 'Add an epic to an area (life/work/growth), or a sub-epic when parent is an epic key.',
      {'area': _STR, 'name': _STR, 'status': _STR, 'parent': _STR}, ['area', 'name'], plan_add_epic),
     ('plan_epic_status', 'Set an epic active or backlog.', {'key': _STR, 'status': _STR}, ['key', 'status'], plan_epic_status),
