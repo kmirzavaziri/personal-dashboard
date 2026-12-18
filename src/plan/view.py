@@ -5,6 +5,7 @@ from pathlib import Path
 from core.labels import PALETTE_NAMES
 from core.web.templating import make_env
 from plan.model import AREA_LABELS, AREAS, DAYS, hours
+from plan.schedule import Issue
 from plan.service import Plan, Progress, snapshot
 
 HERE = Path(__file__).parent
@@ -28,6 +29,22 @@ class Badge:
 
 
 @dataclass
+class Pill:
+    text: str
+    tip: str = ''
+
+
+def pills_for(slot: str, issues: list[Issue], rest: list[str] = (), when: str = '') -> list[Pill]:
+    label = slot_label(slot)
+    pills = [Pill(when)] if when else []
+    if issues:
+        pills.append(Pill(' · '.join(p for p in (label, issues[0].label) if p), ' · '.join(i.detail for i in issues)))
+    elif label:
+        pills.append(Pill(label))
+    return pills + [Pill(text) for text in rest]
+
+
+@dataclass
 class Item:
     title: str
     area: str
@@ -36,7 +53,7 @@ class Item:
     session: str = ''  # session id
     task: str = ''  # task ref, opens the task modal
     routine: str = ''  # routine key, opens the routine modal
-    pills: list[str] = field(default_factory=list)
+    pills: list[Pill] = field(default_factory=list)
     done: bool = False
     tone: str = 'faint'  # edge colour: the objective's, or neutral outside the quarter's key results
     epic: str = ''  # epic key, for the Days filter
@@ -112,8 +129,8 @@ class Builder:
     def session_item(self, session, when: str = '') -> Item:
         node = self.plan.node(session.task)
         badge = self.badge_for_task(session.task)
-        parts = [p for p in (when, slot_label(session.slot)) if p]
-        parts += badge.label.split('·') if badge else [node.epic.name] + ([node.sub.name] if node.sub else [])
+        rest = badge.label.split('·') if badge else [node.epic.name] + ([node.sub.name] if node.sub else [])
+        parts = pills_for(session.slot, self.plan.session_issues(session), rest, when)
         found = self.plan.key_result_for(session.task)
         return Item(title=node.title, area=node.epic.area, slot=slot_label(session.slot), badge=badge,
                     session=session.id, task=session.task, pills=parts,
@@ -145,7 +162,7 @@ class Builder:
             for r in sorted(plan.rhythm.routines, key=lambda r: _start(r.slot)):
                 if weekday in r.days:
                     row.routine.append(Item(title=r.title, area=r.area, slot=slot_label(r.slot), routine=r.key,
-                                            pills=[p for p in [slot_label(r.slot)] if p], done=day in r.done))
+                                            pills=pills_for(r.slot, plan.routine_issues(r, day)), done=day in r.done))
             rows.append(row)
             day += timedelta(days=1)
         return (missed if missed.focus or missed.side else None), rows

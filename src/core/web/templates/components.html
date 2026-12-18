@@ -107,7 +107,6 @@
   a.link:hover, .link:hover { text-decoration: underline; text-underline-offset: 2px; }
 
   .on-target { color: var(--green); }
-  .warn { color: var(--yellow); }
   .off-target { color: var(--red); }
   .muted { color: var(--muted); }
   .faint { color: var(--faint); }
@@ -640,8 +639,7 @@
   .plan-days { display: grid; grid-template-columns: 44px 68px repeat(3, minmax(0, 1fr)); --line: color-mix(in srgb, var(--border) 60%, transparent); }
   .plan-hd { position: sticky; top: var(--nav-h, 2.6rem); z-index: 4; background: var(--bg); padding: 0.35rem 0.6rem; border-bottom: var(--hairline) solid var(--line); }
   .plan-hd:first-child { padding-left: 0; border-bottom-color: transparent; }
-  .plan-hd:not(:first-child) { border-top: var(--hairline) solid var(--line); }
-  .plan-hd:nth-child(2) { border-left: var(--hairline) solid var(--line); }
+  .plan-hd:not(:first-child) { border-top: var(--hairline) solid var(--line); border-left: var(--hairline) solid var(--line); }
   .plan-hd.c3, .plan-cell.c3 { border-right: var(--hairline) solid var(--line); }
   .plan-mon { grid-column: 1; }
   .plan-mon .caps { position: sticky; top: calc(var(--nav-h, 2.6rem) + 1.9rem); display: block; padding-top: 0.55rem; color: var(--muted); }
@@ -659,6 +657,9 @@
   .plan-routine::before { content: ""; width: 3px; align-self: stretch; border-radius: 2px; background: var(--tone); flex: none; }
   .plan-routine .meta { font-size: 0.66rem; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (hover: hover) { .plan-routine:hover { background: var(--hover); } }
+  .card-pill.warn, .plan-routine .meta.warn { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--c-amber) 15%, transparent); color: var(--c-amber); }
+  .warn::before { content: ""; width: 0.7rem; height: 0.7rem; flex: none; background: currentColor;
+    -webkit-mask: var(--icon-warn) center / contain no-repeat; mask: var(--icon-warn) center / contain no-repeat; }
   .plan-section { margin: 0; }
   .plan-sticky-1, .plan-sticky-2 { position: sticky; z-index: 3; background: var(--bg); box-shadow: 0 -2px 0 var(--bg); }
   .plan-sticky-1 { top: var(--nav-h, 2.6rem); }

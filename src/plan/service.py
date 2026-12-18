@@ -3,8 +3,9 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 
-from plan.model import (AREAS, Epic, Objective, KeyResult, Quarter, Rhythm, Routine, Session, SessionMonth, SubEpic,
-                        Task, hours)
+from plan.model import (AREAS, DAYS, Epic, Objective, KeyResult, Quarter, Rhythm, Routine, Schedule, Session,
+                        SessionMonth, SubEpic, Task, hours)
+from plan.schedule import Entry, Issue, check_day
 from transactions.rules import Clock
 
 
@@ -56,6 +57,8 @@ class Plan:
         self.months = {m.key: m for m in SessionMonth.objects.all()}
         self.sessions = sorted((s for m in self.months.values() for s in m.sessions), key=lambda s: (s.date, s.slot))
         self.rhythm = Rhythm.objects.get_or_none(key='rhythm') or Rhythm()
+        self.schedule = Schedule.objects.get_or_none(key='schedule')
+        self._issues: dict[date, dict[str, list[Issue]]] = {}
         self.nodes: dict[str, Node] = {}
         for epic in self.epics:
             root = self._add(Node(ref=epic.key, kind='epic', title=epic.name, epic=epic))
@@ -153,8 +156,31 @@ class Plan:
     def kr_label(self, kr: KeyResult) -> str:
         return kr.name
 
+    def issues(self, day: date) -> dict[str, list[Issue]]:
+        if day not in self._issues:
+            self._issues[day] = check_day(self.schedule, day, self._entries(day))
+        return self._issues[day]
+
+    def session_issues(self, session: Session) -> list[Issue]:
+        return self.issues(session.date).get(session.id, [])
+
+    def routine_issues(self, routine: Routine, day: date) -> list[Issue]:
+        return self.issues(day).get(routine_entry_key(routine), [])
+
+    def _entries(self, day: date) -> list[Entry]:
+        sessions = [Entry(s.id, node.title, s.slot, frozenset({node.epic.area, node.epic.key, *s.tolerates}))
+                    for s in self.sessions if s.date == day and (node := self.nodes.get(s.task))]
+        weekday = DAYS[day.weekday()]
+        routines = [Entry(routine_entry_key(r), r.title, r.slot, frozenset({r.area, *r.tolerates}))
+                    for r in self.rhythm.routines if weekday in r.days]
+        return sessions + routines
+
     def routine_done(self, routine: Routine, day: date) -> bool:
         return day in routine.done
+
+
+def routine_entry_key(routine: Routine) -> str:
+    return f'routine:{routine.key}'
 
 
 def snapshot(config) -> Plan:
@@ -189,7 +215,7 @@ def set_session_done(session_id: str, done: bool = True) -> Session:
     return session
 
 
-def add_session(task_ref: str, day: date, slot: str = '', lane: str = 'focus') -> Session:
+def add_session(task_ref: str, day: date, slot: str = '', lane: str = 'focus', tolerates: list[str] = ()) -> Session:
     plan = Plan(day)
     if plan.node(task_ref).kind != 'task':
         raise ValueError(f'{task_ref!r} is not a task; sessions belong to tasks')
@@ -199,14 +225,15 @@ def add_session(task_ref: str, day: date, slot: str = '', lane: str = 'focus') -
     session_id, n = base, 2
     while session_id in used:
         session_id, n = f'{base}-{n}', n + 1
-    session = Session(id=session_id, task=task_ref, date=day, slot=slot.replace('–', '-'), lane=lane)
+    session = Session(id=session_id, task=task_ref, date=day, slot=slot.replace('–', '-'), lane=lane, tolerates=list(tolerates))
     month.sessions.append(session)
     month.sessions.sort(key=lambda s: (s.date, s.slot))
     month.save()
     return session
 
 
-def move_session(session_id: str, day: date | None = None, slot: str | None = None, lane: str | None = None) -> Session:
+def move_session(session_id: str, day: date | None = None, slot: str | None = None, lane: str | None = None,
+                 tolerates: list[str] | None = None) -> Session:
     month, session = _find_session(session_id)
     month.sessions.remove(session)
     if day:
@@ -215,6 +242,8 @@ def move_session(session_id: str, day: date | None = None, slot: str | None = No
         session.slot = slot.replace('–', '-')
     if lane:
         session.lane = lane
+    if tolerates is not None:
+        session.tolerates = list(tolerates)
     month.save()
     target = _month(session.date)
     target.sessions.append(session)

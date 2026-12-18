@@ -14,6 +14,8 @@ impossible to lose to a dead server.
 ## Features
 - **Plan**: Life · Work · Growth epics with tasks, sessions placed on days (Focus / Side) and routines, a quarter of
   objectives and key results that link into any epic or task, plus Backlog and Done. Only sessions are ticked; the rest is worked out.
+  A schedule in the data lets areas, epics and names like commute or sleep claim hours; sessions in someone else's time,
+  overlaps and untimed sessions get a warning on the card and in the plan tools.
 - **Health plan** (weekly meals, nutrient targets, routines, gym, skincare), **Shopping list**
   (with live store price/stock), **Styling** pipeline, **Budget**.
 - Glass UI, mobile-friendly, collapsible sections, PWA installable.

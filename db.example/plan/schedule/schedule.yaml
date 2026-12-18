@@ -1,0 +1,15 @@
+# schedule
+key: schedule
+claims:
+- name: work
+  week: {mon-fri: [9-18]}
+- name: life
+  week: {mon-fri: [19-23], sat-sun: [10-23]}
+- name: growth
+  week: {mon-fri: [19-23], sat-sun: [10-23]}
+- name: commute
+  week: {mon-fri: [8-9, 18-19]}
+- name: sleep
+  week: {mon-fri: [0-7, 23-24], sat-sun: [0-10, 23-24]}
+days:
+- {dates: 2027-01-01, like: sat, note: Public holiday}

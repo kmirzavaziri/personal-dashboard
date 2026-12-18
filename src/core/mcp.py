@@ -26,7 +26,10 @@ def _session_line(p, s):
     node = p.node(s.task)
     kr = p.key_result_for(s.task)
     tag = f' {kr[0].key}.{kr[1].key}' if kr else ''
-    return f'{s.id} [{"x" if s.done else " "}] {s.date} {s.slot or "-"} {s.lane} {s.task} "{node.title}"{tag}'
+    tolerates = f' tolerates {",".join(s.tolerates)}' if s.tolerates else ''
+    issues = p.session_issues(s)
+    warning = f' | warning: {"; ".join(i.detail for i in issues)}' if issues else ''
+    return f'{s.id} [{"x" if s.done else " "}] {s.date} {s.slot or "-"} {s.lane}{tolerates} {s.task} "{node.title}"{tag}{warning}'
 
 
 def plan_tree(services, area=None, status=None, done=False):
@@ -55,7 +58,13 @@ def plan_days(services, start=None, end=None):
     hi = datetime.fromisoformat(end).date() if end else lo + timedelta(days=6)
     lines = [_session_line(p, s) for s in p.sessions if lo <= s.date <= hi]
     lines.append('routines:')
-    lines += [f'  {r.key} {r.area} {"/".join(r.days)} {r.slot} "{r.title}"' for r in p.rhythm.routines]
+    lines += [f'  {r.key} {r.area} {"/".join(r.days)} {r.slot}{" tolerates " + ",".join(r.tolerates) if r.tolerates else ""} "{r.title}"'
+              for r in p.rhythm.routines]
+    day = lo
+    while day <= hi:
+        lines += [f'  warning {day} {r.key}: {"; ".join(i.detail for i in issues)}'
+                  for r in p.rhythm.routines if (issues := p.routine_issues(r, day))]
+        day += timedelta(days=1)
     return '\n'.join(lines)
 
 
@@ -141,13 +150,13 @@ def plan_edit_task(services, ref, title=None, estimate=None, notes=None, next=No
     return f'{ref} "{t.title}" est {t.estimate:g}h{" next" if t.next else ""}'
 
 
-def plan_add_session(services, task, date_, slot='', lane='focus'):
-    s = plan.add_session(task, datetime.fromisoformat(date_).date(), slot, lane)
+def plan_add_session(services, task, date_, slot='', lane='focus', tolerates=()):
+    s = plan.add_session(task, datetime.fromisoformat(date_).date(), slot, lane, tolerates)
     return _session_line(_p(services), s)
 
 
-def plan_move_session(services, session, date_=None, slot=None, lane=None):
-    s = plan.move_session(session, datetime.fromisoformat(date_).date() if date_ else None, slot, lane)
+def plan_move_session(services, session, date_=None, slot=None, lane=None, tolerates=None):
+    s = plan.move_session(session, datetime.fromisoformat(date_).date() if date_ else None, slot, lane, tolerates)
     return _session_line(_p(services), s)
 
 
@@ -305,8 +314,11 @@ TOOLS = [
     ('plan_tree', 'Show epics, sub-epics and open tasks with refs and progress. Filter by area (life/work/growth) or '
      'status (active/backlog); done=true also lists finished tasks.',
      {'area': _STR, 'status': _STR, 'done': _BOOL}, [], plan_tree),
-    ('plan_days', 'List sessions (id, done, date, slot, lane, task ref, title, key result) between start and end '
-     '(ISO dates; default: the 7 days from today), then the routines.', {'start': _STR, 'end': _STR}, [], plan_days),
+    ('plan_days', 'List sessions (id, done, date, slot, lane, task ref, title, key result, any schedule warning) between '
+     'start and end (ISO dates; default: the 7 days from today), then the routines and their warnings on those days. '
+     'The schedule (which areas, epics or names claim which hours, and dated days that take another weekday\'s layout) '
+     'is data in plan/schedule.',
+     {'start': _STR, 'end': _STR}, [], plan_days),
     ('plan_quarter', 'Show the current quarter: objectives, key results with progress and deadlines, and each key result\'s tasks. '
      'A key result is done when all its tasks are; an objective\'s progress is done tasks over all its key results\' tasks.', {}, [], plan_quarter),
     ('plan_kr_add_task', 'Add a task (ref like epic/task) to a key result, e.g. objective O2, kr KR5. A task belongs to at most one key result.',
@@ -333,10 +345,15 @@ TOOLS = [
     ('plan_edit_task', 'Edit a task; only passed fields change. next=true puts it in the Next section of the Epics tab '
      '(unless it is done or in a current key result).',
      {'ref': _STR, 'title': _STR, 'estimate': _NUM, 'notes': _STR, 'next': _BOOL}, ['ref'], plan_edit_task),
-    ('plan_add_session', 'Put a task on a day: date_ (YYYY-MM-DD), slot like 20-21, lane focus or side.',
-     {'task': _STR, 'date_': _STR, 'slot': _STR, 'lane': _STR}, ['task', 'date_'], plan_add_session),
-    ('plan_move_session', 'Move a session to another day, slot or lane.',
-     {'session': _STR, 'date_': _STR, 'slot': _STR, 'lane': _STR}, ['session'], plan_move_session),
+    ('plan_add_session', 'Put a task on a day: date_ (YYYY-MM-DD), slot like 20-21, lane focus or side. The schedule '
+     '(plan/schedule) lets areas, epics and names like commute or sleep claim hours; a session fits time nobody claims or '
+     'claimed by its own area or epic, and tolerates lists other claims it may sit in (e.g. [commute] for a quick call). '
+     'The reply ends with "| warning: …" on an overlap, no time, or time claimed by others; warnings never block, so tell '
+     'the user or fix the slot.',
+     {'task': _STR, 'date_': _STR, 'slot': _STR, 'lane': _STR, 'tolerates': _LABELS}, ['task', 'date_'], plan_add_session),
+    ('plan_move_session', 'Move a session to another day, slot or lane, or replace its tolerates list. Replies with any '
+     'schedule warning.',
+     {'session': _STR, 'date_': _STR, 'slot': _STR, 'lane': _STR, 'tolerates': _LABELS}, ['session'], plan_move_session),
     ('plan_check', 'Tick a session done (done=false to untick). Tasks, epics and key results are worked out from sessions.',
      {'session': _STR, 'done': _BOOL}, ['session'], plan_check),
     ('plan_rm_session', 'Remove a session.', {'session': _STR}, ['session'], plan_rm_session),

@@ -5,7 +5,7 @@ Only sessions and routine days are ticked by hand; every other "done" is worked 
 from datetime import date
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from pkg.model.base import Model
 
@@ -14,6 +14,7 @@ Lane = Literal['focus', 'side']
 AREAS: tuple[Area, ...] = ('life', 'work', 'growth')
 AREA_LABELS = {'life': 'Life', 'work': 'Work', 'growth': 'Growth'}
 DAYS = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
+Weekday = Literal['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
 
 class _Strict(BaseModel):
@@ -53,6 +54,7 @@ class Session(_Strict):
     date: date
     slot: str = ''  # '20-21', '9:30-11'
     lane: Lane = 'focus'
+    tolerates: list[str] = []
     done: bool = False
 
 
@@ -68,8 +70,9 @@ class Routine(_Strict):
     key: str
     area: Area
     title: str
-    days: list[Literal['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']]
+    days: list[Weekday]
     slot: str = ''
+    tolerates: list[str] = []
     done: list[date] = []
 
 
@@ -86,6 +89,66 @@ class Rhythm(Model):
     key: str = 'rhythm'
     routines: list[Routine] = []
     milestones: list[Milestone] = []
+
+
+class Claim(_Strict):
+    name: str
+    week: dict[str, list[str]]
+
+    @field_validator('week')
+    @classmethod
+    def _known_days(cls, week: dict[str, list[str]]) -> dict[str, list[str]]:
+        for key in week:
+            weekdays(key)
+        return week
+
+    def spans(self, weekday: str) -> list[tuple[int, int]]:
+        return [span for key, slots in self.week.items() if weekday in weekdays(key)
+                for span in map(slot_span, slots) if span]
+
+
+class DayLayout(_Strict):
+    dates: str
+    like: Weekday
+    note: str = ''
+
+    @field_validator('dates', mode='before')
+    @classmethod
+    def _valid_range(cls, dates: str | date) -> str:
+        date_range(str(dates))
+        return str(dates)
+
+    def covers(self, day: date) -> bool:
+        first, last = date_range(self.dates)
+        return first <= day <= last
+
+
+class Schedule(Model):
+    SUBDIR: ClassVar[str] = 'plan/schedule'
+
+    key: str = 'schedule'
+    claims: list[Claim] = []
+    days: list[DayLayout] = []
+
+    def layout(self, day: date) -> Weekday:
+        override = next((d for d in self.days if d.covers(day)), None)
+        return override.like if override else DAYS[day.weekday()]
+
+    def claimed(self, day: date) -> list[tuple[str, tuple[int, int]]]:
+        weekday = self.layout(day)
+        return [(claim.name, span) for claim in self.claims for span in claim.spans(weekday)]
+
+
+def weekdays(key: str) -> tuple[str, ...]:
+    first, _, last = key.partition('-')
+    if first not in DAYS or (last and last not in DAYS):
+        raise ValueError(f'{key!r} is not a weekday or a range like mon-fri')
+    return DAYS[DAYS.index(first):DAYS.index(last or first) + 1]
+
+
+def date_range(dates: str) -> tuple[date, date]:
+    first, _, last = dates.partition('..')
+    return date.fromisoformat(first), date.fromisoformat(last or first)
 
 
 class KeyResult(_Strict):
@@ -113,12 +176,16 @@ class Quarter(Model):
     objectives: list[Objective] = []
 
 
-def hours(slot: str) -> float:
-    """'20-21' -> 1.0, '9:30-11' -> 1.5; empty -> 0."""
+def slot_span(slot: str) -> tuple[int, int] | None:
     if not slot or '-' not in slot:
-        return 0.0
+        return None
     def minutes(part: str) -> int:
         h, _, m = part.strip().partition(':')
         return int(h) * 60 + int(m or 0)
     start, end = slot.split('-', 1)
-    return max(0, minutes(end) - minutes(start)) / 60
+    return minutes(start), minutes(end)
+
+
+def hours(slot: str) -> float:
+    span = slot_span(slot)
+    return max(0, span[1] - span[0]) / 60 if span else 0.0
