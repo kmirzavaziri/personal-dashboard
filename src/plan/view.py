@@ -183,7 +183,7 @@ class Builder:
                 epic_tone=f'var(--c-{self.epic_tone[node.epic.key]})',
                 kr_tone=f'var(--c-{OBJECTIVE_TONES[(self.objective_index[found[0].key] - 1) % len(OBJECTIVE_TONES)]})' if found else '',
                 estimate=node.task.estimate,
-                sessions=[dict(id=s.id, day=s.date.day, date=s.date.isoformat(), slot=slot_label(s.slot),
+                sessions=[dict(id=s.id, day=s.date.day, date=s.date.isoformat(), label=s.date.strftime('%a %d'), slot=slot_label(s.slot),
                                hours=hours(s.slot) or 1, done=s.done) for s in plan.by_task.get(ref, [])])
         routines = {}
         for r in plan.rhythm.routines:

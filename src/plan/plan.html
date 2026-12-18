@@ -148,12 +148,17 @@
       }).join('');
       el('pm-notes').textContent = item.notes || '';
       el('pm-notes').hidden = !item.notes;
-      var routine = current.kind === 'routine';
-      ['pm-cap', 'pm-bar', 'pm-lab', 'pm-sum'].forEach(function (id) { el(id).hidden = routine; });
-      el('pm-toggle').hidden = !routine;
+      var routine = current.kind === 'routine', single = !routine && sessions.length === 1;
+      ['pm-cap', 'pm-bar', 'pm-lab', 'pm-sum'].forEach(function (id) { el(id).hidden = routine || single; });
+      el('pm-toggle').hidden = !(routine || single);
       if (routine) {
         el('pm-done').checked = item.done.indexOf(current.day) >= 0;
         el('pm-done-label').textContent = 'Done on ' + current.dayLabel;
+        return;
+      }
+      if (single) {
+        el('pm-done').checked = sessions[0].done;
+        el('pm-done-label').textContent = 'Done on ' + sessions[0].label + (sessions[0].slot ? ' · ' + sessions[0].slot : '');
         return;
       }
       if (!sessions.length) {
@@ -215,6 +220,12 @@
     });
     el('pm-done').addEventListener('change', function () {
       var item = current.item, day = current.day;
+      if (current.kind !== 'routine') {
+        var s = item.sessions[0];
+        window.api('/api/plan/sessions/' + encodeURIComponent(s.id) + '/toggle')
+          .then(function (res) { s.done = res.done; changed = true; render(); });
+        return;
+      }
       window.api('/api/plan/routines/' + encodeURIComponent(current.key) + '/toggle', 'POST', { day: day }).then(function (res) {
         item.done = item.done.filter(function (d) { return d !== day; });
         if (res.done) item.done.push(day);
