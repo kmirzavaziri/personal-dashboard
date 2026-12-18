@@ -95,10 +95,12 @@ rewrite, or a model/schema-coupled change). Run from the data repo, **in order**
      file you touched may conflict. Resolve by re-applying *your intended change* on
      top of the server's current serialization — don't blindly take a whole side.
    - **Never force-push** — it discards the server's auto-committed data.
-4. **Make the server sync.** The GitHub webhook does this on push; call
-   `data_sync` anyway and check it reports `pulled …` (or `up to date at` your
-   commit's sha). Without the webhook a local push does NOT update the live copy
-   until the server's next write.
+4. **Make the server sync — whoever pushes, every time.** There is deliberately no
+   webhook: a local push does NOT reach the live copy until the server syncs, and a
+   tool write in that window that touches the same file keeps the remote version and
+   leaves its own only in history. Right after `git push`, call `data_sync` and check
+   it reports `pulled …` (or `up to date at` your commit's sha). If your session's
+   tool list predates `data_sync`, reconnect the dashboard connector first.
 5. **Resume MCP writes** only after step 4 succeeds, and **verify:**
    `git log --oneline -5` + `git status` (your commit is on the remote, tree clean)
    and `check` the touched domains (they report OK, not validation errors). Reload
