@@ -12,6 +12,10 @@ DB_ROOT=$(pwd)/db.example dash server up
 cp -r db.example db && dash server up
 ```
 
+To run it the way a server does, put it in a private data repo as `db/` (images go under
+`storage/`) and set `DATA_REPO` and `DATA_TOKEN`; the app then downloads the repo on boot and
+commits changes back through the GitHub API. Without `DATA_REPO` it just uses the local folder.
+
 ## Layout
 
 - `items/` — the shared item store. `kind: edible` (meals, snacks, supplements,

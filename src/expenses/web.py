@@ -22,8 +22,8 @@ def make_expenses_bp(services) -> Blueprint:
         return request.get_json(silent=True) or {}
 
     def changed(payload):
-        if services.git is not None:
-            services.git.mark_dirty()
+        if services.data is not None:
+            services.data.mark_dirty()
         return jsonify(payload)
 
     @bp.errorhandler(ValueError)

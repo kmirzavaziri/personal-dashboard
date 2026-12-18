@@ -135,21 +135,15 @@ def profile(services):
     }, ensure_ascii=False)
 
 
-def data_push(services):
-    if services.git is None:
-        return 'git backup disabled — nothing to push'
-    return services.git.flush()
-
-
-def data_pull(services):
-    if services.git is None:
-        return 'git backup disabled — nothing to pull'
-    return services.git.pull()
+def data_sync(services):
+    if services.data is None:
+        return 'no DATA_REPO configured — data is local files only'
+    return services.data.sync()
 
 
 def version(services):
     config = services.config
-    return json.dumps({'sha': config.git_sha, 'branch': config.git_branch})
+    return json.dumps({'sha': config.git_sha})
 
 
 def item_list(services, kind=None, category=None):
@@ -246,8 +240,8 @@ def transactions_list(services, month=None):
 
 def transactions_backfill(services, rebuild=False):
     summary = transactions.backfill(services.config, rebuild=rebuild)
-    if services.git is not None:
-        services.git.mark_dirty()
+    if services.data is not None:
+        services.data.mark_dirty()
     return summary
 
 
@@ -257,8 +251,8 @@ def messaging_senders(services):
 
 def messaging_ingest(services, source, messages):
     outcome = transactions.receive(services.config, source, _as_container(messages))
-    if services.git is not None:
-        services.git.mark_dirty()
+    if services.data is not None:
+        services.data.mark_dirty()
     return json.dumps(dict(outcome))
 
 
@@ -300,10 +294,9 @@ TOOLS = [
     ('report', 'Return the full health plan (meals, nutrient targets, item pool) as JSON.', {}, [], report),
     ('profile', 'Return the health and styling profiles (context, goals, fit targets) as JSON — '
      'the personal context to ground health/shopping/styling decisions.', {}, [], profile),
-    ('data_push', 'Commit and push all pending data changes to the data repo immediately (force flush).',
-     {}, [], data_push),
-    ('data_pull', 'Pull the latest data from the data repo into the server (fast-forward).', {}, [], data_pull),
-    ('version', 'Return the deployed code commit (sha, branch) — confirm a code deploy is live.', {}, [], version),
+    ('data_sync', 'Sync the server with the data repo now: commit pending server changes, bring in remote ones '
+     '(merging if both moved), and report the commit it ended on.', {}, [], data_sync),
+    ('version', 'Return the deployed code commit (sha) — confirm a code deploy is live.', {}, [], version),
     ('item_list', 'List items as [{key,short_name,kind,status,category}], optionally by kind/category.',
      {'kind': _STR, 'category': _STR}, [], item_list),
     ('item_create', 'Create a new item file from a full data object (key, kind, fields).',

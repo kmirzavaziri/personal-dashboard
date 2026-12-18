@@ -3,13 +3,13 @@ name: dashboard
 description: >-
   Operate and maintain a self-hosted Personal Dashboard instance. One skill, four
   workflows: (A) everyday changes through the MCP tools, (B) local data edits
-  reconciled with the live server via the flush → rebase → push → pull protocol,
+  reconciled with the live server via the sync → rebase → push → sync protocol,
   (C) schema / code-coupled refactors done order-independently, and (D) monthly bank
   statement reconciliation. Use whenever
   you add or change dashboard data, hand-edit the data repo (db/ or storage/), do a
   bulk or vocab/schema change the MCP tools don't cover, or need to reconcile local
   and server data — because the deployed app writes the same data repo and
-  auto-commits constantly, so naive local pushes clobber or lose server data.
+  auto-commits constantly, so unsynced local and server edits to one file collide.
 ---
 
 # Dashboard — operating the app and its data safely
@@ -24,6 +24,11 @@ A small Flask app backed by **plain YAML files in git** — no database. Two rep
 - **data repo** — `db/**/*.yaml` (the content) + `storage/` (images, records).
   The single source of truth. The host is disposable; data lives in git.
 
+The server has no `git` and no clone: it downloads the data repo through the GitHub
+API on boot (`DATA_REPO` owner/name + `DATA_TOKEN`) into a throwaway working copy,
+and commits changes back through the API. Without `DATA_REPO` (local development,
+`db.example`) the app uses the local folders and syncs nothing.
+
 **Privacy boundary — hard rule.** The code repo is public and meant to be forked.
 Nothing personal or private goes into it: no names, health/financial details,
 addresses, accounts, credentials, real item/task/entry keys, personal paths, or
@@ -37,16 +42,21 @@ data after any change.
 
 ## The core hazard: two writers, one data repo
 
-1. **The deployed server** — every MCP/UI write mutates the server's working copy
-   and the server **auto-commits + pushes** on a debounced timer. The remote branch
-   moves on its own, constantly; a local checkout is almost always **behind**.
+1. **The deployed server** — every MCP/UI write changes the server's working copy,
+   and the server **commits it through the API** 10 s after the last write (at most
+   30 s after the first) and once more on shutdown. The remote branch moves on its
+   own, constantly; a local checkout is almost always **behind**.
 2. **Local hand-edits** — direct edits to `db/**/*.yaml`.
 
-If both write around the same time the histories diverge → non-fast-forward pushes,
-conflicts, or silently clobbered data. **Never interleave local file edits with MCP
-writes, and never plain `git push` the data repo.** On a free-tier host, MCP writes
-are also **volatile**: a cold-start re-clone from git silently drops anything not
-flushed + pushed.
+The server never force-pushes. If the branch moved under it, it makes a **merge
+commit**: a file changed on one side takes that side; `*.jsonl` changed on both
+sides keeps both sides' lines; any other file changed on both sides keeps **the
+remote (your pushed) version**, and the server's version survives only in history
+(the merge's second parent), named in the `data_sync` result. So interleaving is no
+longer destructive, but it still loses the server's edit to that file from the live
+data. **Don't edit locally while MCP writes to the same files are in flight, and
+never force-push the data repo.** A hard kill (OOM, crash) loses writes that were not
+yet committed (at most about 30 s worth).
 
 ---
 
@@ -58,9 +68,9 @@ The normal path. Prefer it for anything the tools express.
   `plan_tree`, `plan_days`, `plan_quarter`, `styling_*` reads.
 - **Writes:** `item_*`, `plan_*` (add epic/task/session, move, check, remove),
   `styling_*`.
-- MCP writes land on the **server's** working copy and are flushed to git by the
+- MCP writes land on the **server's** working copy and are committed by the
   server's timer. To make them durable immediately (and before any local editing),
-  call `data_push`. Each domain also has per-domain skills for the richer workflows
+  call `data_sync`. Each domain also has per-domain skills for the richer workflows
   (adding health items with sourced nutrition, styling research, plan
   conventions) — use those for the domain rules.
 
@@ -72,11 +82,10 @@ the YAML files on disk use `date`. Same concept, two surfaces — don't mix them
 Use when a change needs direct file edits (something the tools can't do, a bulk
 rewrite, or a model/schema-coupled change). Run from the data repo, **in order**:
 
-1. **Flush the server FIRST.** Call `data_push` so the server commits + pushes its
-   pending writes. This captures the server's latest state *before* you rebase onto
-   it. `data_push` returning **"nothing to commit" is NOT proof of success** — it
-   means the server tree is clean (e.g. right after a re-clone), not that your data
-   is safely on the remote. Verify with git, never trust the message.
+1. **Sync the server FIRST.** Call `data_sync` so the server commits its pending
+   writes. It reports the commit it ended on (`pushed … as <sha>`,
+   `up to date at <sha>`, `pulled …`, `merged …`); `sync FAILED` or `sync deferred`
+   means it is not on the remote yet, so stop and retry.
 2. **Stop all MCP writes** for the duration (no `item_*`/`plan_*`/
    `styling_*` writes).
 3. **Fetch + rebase, edit, commit, push.** `git fetch origin` →
@@ -86,8 +95,10 @@ rewrite, or a model/schema-coupled change). Run from the data repo, **in order**
      file you touched may conflict. Resolve by re-applying *your intended change* on
      top of the server's current serialization — don't blindly take a whole side.
    - **Never force-push** — it discards the server's auto-committed data.
-4. **Make the server pull.** Call `data_pull` so the running app fast-forwards to
-   your commit and reloads. A local push alone does NOT update the live copy.
+4. **Make the server sync.** The GitHub webhook does this on push; call
+   `data_sync` anyway and check it reports `pulled …` (or `up to date at` your
+   commit's sha). Without the webhook a local push does NOT update the live copy
+   until the server's next write.
 5. **Resume MCP writes** only after step 4 succeeds, and **verify:**
    `git log --oneline -5` + `git status` (your commit is on the remote, tree clean)
    and `check` the touched domains (they report OK, not validation errors). Reload
@@ -121,14 +132,16 @@ from a real instance.
 
 ## Deploys — the host has no disk
 
-On a free-tier host every code deploy re-clones the data repo, so anything the
-server has not pushed is lost, and while a deploy rolls over the old and new
-containers both accept writes.
+Every boot downloads the data repo afresh, so anything the server has not
+committed is lost if the old container dies without a clean shutdown. A normal
+deploy sends SIGTERM, and the server commits its pending changes before exiting.
+While a deploy rolls over, both containers may commit; their commits merge rather
+than overwrite each other.
 
-- **`data_push` before every code push, and again once the deploy is live**
+- **`data_sync` before every code push, and again once the deploy is live**
   (`version` shows the new sha).
-- **If `data_push` reports FAILED, never deploy.** Reconcile the data remote first;
-  a deploy would wipe the unpushed state.
+- **If `data_sync` reports FAILED, never deploy.** Fix the cause (token expired or
+  lacking Contents write, GitHub down) first; a deploy would drop the pending state.
 - After a deploy that changes how transactions are keyed or stored, pull and check
   the row count and timestamp format; if a stale merge brought old rows back,
   rebuild from the inbox.
@@ -181,10 +194,9 @@ purchases the bank never texted). Each month's bank statements fill those gaps.
 
 ## Tools reference
 
-- `data_push` — force the server to commit + push pending data now (Workflow B
-  step 1). "Nothing to commit" ≠ durable.
-- `data_pull` — force the server to fast-forward pull (Workflow B step 4).
-- `version` — the deployed code commit (`sha`, `branch`). Use it to confirm a code
+- `data_sync` — commit the server's pending changes and bring in remote ones now,
+  merging if both moved (Workflow B steps 1 and 4). Reports the commit it ended on.
+- `version` — the deployed code commit (`sha`). Use it to confirm a code
   deploy is live before syncing data that depends on it (Workflow C).
 - `report` / `profile` / `*_list` / `item_get` — reads; safe anytime.
 - `check` (code CLI) — render pages locally to validate data without the server.
@@ -192,14 +204,14 @@ purchases the bank never texted). Each month's bank statements fill those gaps.
 ## Quick checklist (local edit → live)
 
 - [ ] code-coupled? `version` shows the new sha before touching data
-- [ ] `data_push` (flush server) — don't trust "nothing to commit"
+- [ ] `data_sync` (server commits pending writes; no FAILED/deferred)
 - [ ] `git fetch` → `git pull --rebase` (resolve conflicts onto server serialization)
 - [ ] edit → commit → `git push` (never `--force`)
-- [ ] `data_pull` (sync server)
+- [ ] `data_sync` (server picks up your commit)
 - [ ] verify: `git log`, `git status`, `check` the touched domains
 
 ## Quick checklist (code deploy)
 
-- [ ] `data_push` succeeds (FAILED → stop, reconcile first)
+- [ ] `data_sync` succeeds (FAILED → stop, fix first)
 - [ ] push code → `version` shows the new sha
-- [ ] `data_push` again; check transactions if their storage changed
+- [ ] `data_sync` again; check transactions if their storage changed

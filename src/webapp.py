@@ -6,11 +6,12 @@ from dataclasses import replace
 from flask import Flask, Response, request, send_from_directory
 
 from core.config import Config
-from core.gitdata import GitData
+from core.datasync import DataSync
 from core.mcp import make_mcp_bp
 from core.oauth import is_public_path, make_oauth_bp, resource_metadata_url, valid_access_token
 from core.services import Services
 from core.web.templating import make_env
+from pkg.github import GitHub
 from pkg.model.base import Model
 from health.web import make_health_bp
 from shopping_list.web import make_shopping_bp
@@ -48,13 +49,13 @@ def create_app(services: Services) -> Flask:
     config = services.config
     app = Flask(__name__, static_folder=None)
 
-    git = None
-    if config.git_backup:
-        git = GitData(config.data_dir, config.git_branch, config.git_push_debounce)
-        git.pull()
-        Model.on_change(git.mark_dirty)
-        atexit.register(git.flush)
-        services = replace(services, git=git)
+    data = None
+    if config.data_repo:
+        data = DataSync(config.data_dir, GitHub(config.data_repo, config.data_token), config.data_branch)
+        print(data.checkout(), flush=True)
+        Model.on_change(data.mark_dirty)
+        atexit.register(lambda: print(data.shutdown(), flush=True))
+        services = replace(services, data=data)
 
     blueprints = [make_health_bp, make_shopping_bp, make_styling_bp,
                   make_expenses_bp, make_plan_bp, make_messaging_bp, make_training_bp,
@@ -73,7 +74,7 @@ def create_app(services: Services) -> Flask:
 
     @app.get('/version')
     def version():
-        return {'sha': config.git_sha, 'branch': config.git_branch}
+        return {'sha': config.git_sha}
 
     if config.cf_proxy_secret:
         @app.before_request
@@ -123,11 +124,10 @@ def create_app(services: Services) -> Flask:
     def storage(filename: str):
         return send_from_directory(config.storage, filename)
 
-    if git is not None:
+    if data is not None:
         @app.post('/api/sync')
         def sync():
-            git.pull()
-            return {'ok': True}
+            return {'ok': True, 'result': data.sync()}
 
         @app.post('/api/webhook')
         def webhook():
@@ -135,8 +135,7 @@ def create_app(services: Services) -> Flask:
                 config.webhook_secret, request.get_data(), request.headers.get('X-Hub-Signature-256')
             ):
                 return {'ok': False}, 403
-            git.pull()
-            return {'ok': True}
+            return {'ok': True, 'result': data.sync()}
 
     return app
 

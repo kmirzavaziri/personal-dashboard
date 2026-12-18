@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,9 +35,8 @@ class Config:
 
     data_dir: Path
     data_repo: str | None
-    git_backup: bool
-    git_push_debounce: float
-    git_branch: str
+    data_token: str | None
+    data_branch: str
     enable_mac: bool
     mac_host: str | None
     allowed_email: str | None
@@ -64,6 +64,10 @@ class Config:
         db = Path(env.get('DB_ROOT') or repo_root / 'db').expanduser()
         storage = Path(env.get('STORAGE_ROOT') or repo_root / 'storage').expanduser()
         data_repo = env.get('DATA_REPO') or None
+        if data_repo and not re.fullmatch(r'[\w.-]+/[\w.-]+', data_repo):
+            raise ValueError(f'DATA_REPO must be owner/name, got {data_repo!r}')
+        if data_repo and not env.get('DATA_TOKEN'):
+            raise ValueError('DATA_REPO is set but DATA_TOKEN is not')
         return cls(
             repo_root=repo_root,
             src=src,
@@ -77,9 +81,8 @@ class Config:
             expenses_db=db / 'expenses',
             data_dir=Path(env.get('DATA_DIR') or db.parent).expanduser(),
             data_repo=data_repo,
-            git_backup=_flag(env.get('GIT_BACKUP'), bool(data_repo)),
-            git_push_debounce=float(env.get('GIT_PUSH_DEBOUNCE') or 5.0),
-            git_branch=env.get('GIT_BRANCH') or 'main',
+            data_token=env.get('DATA_TOKEN') or None,
+            data_branch=env.get('DATA_BRANCH') or 'main',
             enable_mac=_flag(env.get('ENABLE_MAC'), True),
             mac_host=env.get('MAC_HOST') or None,
             allowed_email=env.get('ALLOWED_EMAIL') or None,

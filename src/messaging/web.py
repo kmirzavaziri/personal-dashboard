@@ -12,8 +12,8 @@ def make_messaging_bp(services) -> Blueprint:
         if body is None:
             body = {'text': request.get_data(as_text=True)}
         outcome = transactions.receive(services.config, source, body if isinstance(body, list) else [body])
-        if services.git is not None:
-            services.git.mark_dirty()
+        if services.data is not None:
+            services.data.mark_dirty()
         return {'ok': True, 'outcome': dict(outcome)}
 
     @bp.post('/api/ingest/wallet/transaction')
@@ -22,8 +22,8 @@ def make_messaging_bp(services) -> Blueprint:
         if body is None:
             body = {'body': request.get_data(as_text=True)}
         outcome = transactions.receive_wallet(services.config, body)
-        if services.git is not None:
-            services.git.mark_dirty()
+        if services.data is not None:
+            services.data.mark_dirty()
         return {'ok': True, 'outcome': dict(outcome)}
 
     return bp

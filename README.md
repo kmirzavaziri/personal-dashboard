@@ -7,8 +7,9 @@ impossible to lose to a dead server.
 
 ## Design in one line
 > **Your data is the crown jewel; the server is disposable.** The app runs from this public
-> code repo; your data lives in a separate **private** repo. The server pulls the data on boot
-> and pushes changes back (debounced). Lose the host → redeploy, never lose data.
+> code repo; your data lives in a separate **private** repo. The server downloads it through the
+> GitHub API on boot and commits changes back the same way (debounced, merged if you pushed
+> meanwhile). No `git`, no clone, no disk to keep. Lose the host → redeploy, never lose data.
 
 ## Features
 - **Plan**: Life · Work · Growth epics with tasks, sessions placed on days (Focus / Side) and routines, a quarter of
@@ -81,29 +82,34 @@ storage/   # images, etc.
 ```
 Seed it from the sample: copy this repo's `db.example/` to `db/` in the data repo, commit, push.
 
-### 3. Give Render write access to the data repo (SSH deploy key)
-The app commits your edits back, so it needs write access. A deploy key is scoped to this one
-repo (safer than a personal token):
-```bash
-ssh-keygen -t ed25519 -f data_key -N "" -C dashboard-deploy
-gh repo deploy-key add data_key.pub --repo <you>/dashboard-data --allow-write
-base64 < data_key | tr -d '\n'      # copy this → DATA_DEPLOY_KEY_B64
-```
-(Alternatively use HTTPS: set `DATA_REPO_TOKEN` to a token with write access instead of the key.)
+### 3. Create a token for the data repo
+The app reads and commits the data repo through the GitHub API. Create a **fine-grained personal
+access token** (*GitHub → Settings → Developer settings → Fine-grained tokens*):
+- **Repository access:** only `<you>/dashboard-data`.
+- **Permissions:** *Contents* → **Read and write** (Metadata read-only is added automatically).
+
+Commits are attributed to the token's owner. Expiring tokens need renewing on the host.
+
+How sync works: on boot the server downloads the repo (one tarball) into `DATA_DIR`, a throwaway
+working copy. Writes are committed through the API 10 s after the last change, at most 30 s
+after the first, and once more on shutdown (SIGTERM). If the branch moved meanwhile (you pushed
+from your laptop), the server makes a merge commit: files changed on one side take that side,
+`*.jsonl` changed on both sides keep the lines of both, and any other file changed on both sides
+keeps **your pushed version** (the server's version stays in history as the merge's second
+parent). On a GitHub rate limit it waits for the reset and keeps the changes pending.
 
 ### 4. Deploy on Render
 *New → Blueprint* → pick your fork (it reads `render.yaml`). Set these env vars when prompted:
 
 | Var | Value |
 |-----|-------|
-| `DATA_REPO` | `git@github.com:<you>/dashboard-data.git` (SSH) — or the `https://…` URL if using a token |
-| `DATA_DEPLOY_KEY_B64` | the base64 blob from step 3 (omit if using `DATA_REPO_TOKEN`) |
-| `GIT_AUTHOR_NAME` | name for the auto-commits (default `dashboard`) |
-| `GIT_AUTHOR_EMAIL` | email for the auto-commits |
+| `DATA_REPO` | `<you>/dashboard-data` (owner/name) |
+| `DATA_TOKEN` | the fine-grained token from step 3 |
+| `DATA_BRANCH` | optional, default `main` |
 | `WEB_HOSTS` | `dash.<your-domain>` — comma-separated; **the UI serves only on these** |
 | `ALLOWED_EMAIL` | your email (informational; Cloudflare Access enforces the real gate) |
 | `API_TOKEN` | a random secret the API host requires — MCP, message ingest, etc. (`openssl rand -hex 32`) |
-| `WEBHOOK_SECRET` | a random secret to enable GitHub-webhook pulls (`/api/webhook`) |
+| `WEBHOOK_SECRET` | a random secret to enable GitHub-webhook syncs (`/api/webhook`) |
 | `CF_PROXY_SECRET` | a random secret for the origin lock — **set last**, see step 6 (`openssl rand -hex 32`) |
 | `ENABLE_MAC` | `false` unless you set up the Mac bridge |
 
@@ -146,7 +152,7 @@ reopens Host-spoofing; see *Why spoofing can't get in*).
   `API_TOKEN` as its bearer token.
 - **GitHub webhook** — in the data repo: *Settings → Webhooks*, payload URL
   `https://api.<domain>/api/webhook`, content-type `application/json`, secret = `WEBHOOK_SECRET`.
-  Lets out-of-band edits (a hand-push to the data repo) trigger an immediate pull.
+  Lets out-of-band edits (a hand-push to the data repo) trigger an immediate sync.
 
 Done — edits in the app commit back to your private repo automatically; git is your backup.
 
@@ -204,7 +210,8 @@ dash check            # smoke-test all pages render
 dash --help           # CLI: reports, store scraping, health, styling, mac
 ```
 Locally, `WEB_HOSTS` is unset so the UI is served on localhost/LAN automatically; no auth.
-`DB_ROOT` / `STORAGE_ROOT` override the data location (default `./db`, `./storage`).
+`DB_ROOT` / `STORAGE_ROOT` override the data location (default `./db`, `./storage`). Without
+`DATA_REPO` the app reads and writes those folders directly and syncs nothing.
 
 ## Endpoints
 | Path | Purpose | Reachable |
@@ -212,8 +219,8 @@ Locally, `WEB_HOSTS` is unset so the UI is served on localhost/LAN automatically
 | `/` and feature pages | web UI | UI hosts only, behind Access |
 | `/mcp` | MCP JSON-RPC | bearer `API_TOKEN` |
 | `/api/ingest/<source>` | store a message (or a JSON list of them) in the inbox and parse it into transactions | bearer `API_TOKEN` |
-| `/api/webhook` | GitHub webhook → pull data | HMAC `WEBHOOK_SECRET` |
-| `/api/sync` | manual "pull data now" | UI host (via Access) or bearer token |
+| `/api/webhook` | GitHub webhook → sync data | HMAC `WEBHOOK_SECRET` |
+| `/api/sync` | manual "sync data now" (commit pending, bring in remote) | UI host (via Access) or bearer token |
 | `/version` | deployed commit SHA | UI host (via Access) or bearer token |
 | `/healthz` | liveness — returns `"ok"` | always public (Render health check) |
 

@@ -9,11 +9,7 @@ services:
     envVars:
       - key: DATA_REPO
         sync: false
-      - key: DATA_DEPLOY_KEY_B64
-        sync: false
-      - key: GIT_AUTHOR_NAME
-        value: dashboard
-      - key: GIT_AUTHOR_EMAIL
+      - key: DATA_TOKEN
         sync: false
       - key: WEBHOOK_SECRET
         sync: false
