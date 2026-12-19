@@ -26,12 +26,12 @@
     <h2 class="plan-h2 plan-sticky-2"><span class="dot"></span>{{ a.label }}</h2>
     {% for e in a.epics %}
     <div class="plan-block">
-      <h3 class="plan-h3">{{ e.name }}</h3>
+      <h3 class="plan-h3 plan-sticky-3">{{ e.name }}</h3>
       <div class="plan-group">
         {% for g in e.groups %}
         {% if g.name %}
         <div class="plan-block">
-          <h4 class="plan-h4">{{ g.name }}</h4>
+          <h4 class="plan-h4 plan-sticky-4">{{ g.name }}</h4>
           <ul class="plan-list plan-group">{% for t in g.tasks %}<li data-task="{{ t.ref }}">{{ t.title }}</li>{% endfor %}</ul>
         </div>
         {% else %}
@@ -100,7 +100,7 @@
       <h2 class="plan-h2 plan-sticky-1"><span class="dot"></span><span class="grow"><b>{{ o.key }}.</b> <span class="regular">{{ o.name }}</span></span><span class="plan-count" data-tip="{{ o.badge.progress.tip }}">{{ o.badge.progress.done|int }}/{{ o.badge.progress.total|int }}</span></h2>
       {% for k in o.krs %}
       <div class="plan-block">
-        <h3 class="plan-h3"><span class="grow"><b>{{ k.badge.label }}</b> <span class="regular">{{ k.label }}</span>{% if k.deadline %} <span class="faint small nowrap">· {{ k.deadline.strftime('%b %-d') }}</span>{% endif %}</span><span class="plan-count" data-tip="{{ k.badge.progress.tip }}">{{ k.badge.progress.done|int }}/{{ k.badge.progress.total|int }}</span></h3>
+        <h3 class="plan-h3 plan-sticky-2"><span class="grow"><b>{{ k.badge.label }}</b> <span class="regular">{{ k.label }}</span>{% if k.deadline %} <span class="faint small nowrap">· {{ k.deadline.strftime('%b %-d') }}</span>{% endif %}</span><span class="plan-count" data-tip="{{ k.badge.progress.tip }}">{{ k.badge.progress.done|int }}/{{ k.badge.progress.total|int }}</span></h3>
         <ul class="plan-list plan-group">
           {% for t in k.tasks %}<li data-task="{{ t.ref }}"{% if t.done %} class="done"{% endif %}>{{ t.title }}</li>{% else %}<li class="faint">No tasks yet</li>{% endfor %}
         </ul>
@@ -122,7 +122,7 @@
     <div class="plan-sessbar" id="pm-bar"></div>
     <div class="plan-sesslab" id="pm-lab"></div>
     <div class="plan-sum" id="pm-sum"></div>
-    <div class="plan-state" id="pm-state" hidden><span class="plan-state-day" id="pm-state-day"></span><span class="seg" role="group" aria-label="Routine state">{% for s, label in (('done', 'Done'), ('skipped', 'Skip'), ('open', 'Open')) %}<button type="button" data-state="{{ s }}" aria-pressed="false">{{ label }}</button>{% endfor %}</span></div>
+    <div class="plan-state" id="pm-state" hidden><span class="plan-state-day" id="pm-state-day"></span><span class="track" role="group" aria-label="Routine state">{% for s, label, tone in (('done', 'Done', 'var(--c-green)'), ('skipped', 'Skip', 'var(--c-amber)'), ('open', 'Open', 'var(--accent)')) %}<button type="button" data-state="{{ s }}" data-tone="{{ tone }}" aria-pressed="false">{{ label }}</button>{% endfor %}</span></div>
     <label class="toggle plan-done" id="pm-toggle" hidden><input type="checkbox" id="pm-done"><span class="toggle-track"></span><span id="pm-done-label">Done</span></label>
   </div>
 </dialog>
@@ -169,7 +169,11 @@
       if (routine) {
         var state = item.done.indexOf(current.day) >= 0 ? 'done' : item.skipped.indexOf(current.day) >= 0 ? 'skipped' : 'open';
         el('pm-state-day').textContent = current.dayLabel;
-        el('pm-state').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.state === state)); });
+        var track = el('pm-state').querySelector('.track'), buttons = [].slice.call(track.querySelectorAll('button'));
+        buttons.forEach(function (b, i) {
+          b.setAttribute('aria-pressed', String(b.dataset.state === state));
+          if (b.dataset.state === state) { track.style.setProperty('--i', i); track.style.setProperty('--thumb', b.dataset.tone); }
+        });
         return;
       }
       if (single) {
