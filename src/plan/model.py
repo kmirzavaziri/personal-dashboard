@@ -2,10 +2,11 @@
 
 Only sessions and routine days are ticked by hand; every other "done" is worked out from them.
 """
-from datetime import date
+import re
+from datetime import date, timedelta
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pkg.model.base import Model
 
@@ -21,9 +22,12 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
 
+TITLE_MAX_LENGTH = 42
+
+
 class Task(_Strict):
     id: str
-    title: str
+    title: str = Field(max_length=TITLE_MAX_LENGTH)
     estimate: float = 0  # hours; 0 means progress counts sessions instead
     notes: str = ''
     next: bool = False  # picked to do soon, outside the quarter's key results
@@ -66,6 +70,17 @@ class SessionMonth(Model):
     sessions: list[Session] = []
 
 
+class RoutineMove(_Strict):
+    date: date
+    by: str
+
+    @field_validator('by')
+    @classmethod
+    def _valid_shift(cls, by: str) -> str:
+        shift_minutes(by)
+        return by
+
+
 class Routine(_Strict):
     key: str
     area: Area
@@ -73,7 +88,13 @@ class Routine(_Strict):
     days: list[Weekday]
     slot: str = ''
     tolerates: list[str] = []
+    moves: list[RoutineMove] = []
     done: list[date] = []
+
+    def slots_on(self, day: date) -> list[str]:
+        regular = [self.slot] if DAYS[day.weekday()] in self.days and all(m.date != day for m in self.moves) else []
+        return regular + [slot for move in self.moves for target, slot in [shifted(move.date, self.slot, move.by)]
+                          if target == day]
 
 
 class Milestone(_Strict):
@@ -94,6 +115,18 @@ class Rhythm(Model):
 class Claim(_Strict):
     name: str
     week: dict[str, list[str]]
+    dates: str = ''
+
+    @field_validator('dates', mode='before')
+    @classmethod
+    def _valid_dates(cls, dates: str | date) -> str:
+        if dates:
+            date_range(str(dates))
+        return str(dates or '')
+
+    def covers(self, day: date) -> bool:
+        first, last = date_range(self.dates)
+        return first <= day <= last
 
     @field_validator('week')
     @classmethod
@@ -136,7 +169,12 @@ class Schedule(Model):
 
     def claimed(self, day: date) -> list[tuple[str, tuple[int, int]]]:
         weekday = self.layout(day)
-        return [(claim.name, span) for claim in self.claims for span in claim.spans(weekday)]
+        return [(claim.name, span) for claim in self.active_claims(day) for span in claim.spans(weekday)]
+
+    def active_claims(self, day: date) -> list[Claim]:
+        dated = {claim.name for claim in self.claims if claim.dates and claim.covers(day)}
+        return [claim for claim in self.claims
+                if (claim.covers(day) if claim.dates else claim.name not in dated)]
 
 
 def weekdays(key: str) -> tuple[str, ...]:
@@ -174,6 +212,29 @@ class Quarter(Model):
     start: date
     end: date
     objectives: list[Objective] = []
+
+
+def shift_minutes(by: str) -> int:
+    match = re.fullmatch(r'([+-])(\d+)([hm])', by.strip())
+    if not match:
+        raise ValueError(f'{by!r} is not a shift like +24h, -2h or +30m')
+    sign, amount, unit = match.groups()
+    return (1 if sign == '+' else -1) * int(amount) * (60 if unit == 'h' else 1)
+
+
+def shifted(day: date, slot: str, by: str) -> tuple[date, str]:
+    delta = shift_minutes(by)
+    span = slot_span(slot)
+    if span is None:
+        return day + timedelta(days=round(delta / 1440)), slot
+    start = span[0] + delta
+    moved = day + timedelta(days=start // 1440)
+    start %= 1440
+    return moved, f'{clock(start)}-{clock(start + span[1] - span[0])}'
+
+
+def clock(minutes: int) -> str:
+    return f'{minutes // 60}:{minutes % 60:02d}'.removesuffix(':00')
 
 
 def slot_span(slot: str) -> tuple[int, int] | None:

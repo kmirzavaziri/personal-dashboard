@@ -9,7 +9,7 @@
 {% macro task_card(item) -%}
 <button type="button" class="card row-layout tone-{{ item.tone }}{{ ' is-done' if item.done else '' }}" data-task="{{ item.task }}" data-epic="{{ item.epic }}" data-objective="{{ item.objective }}">
   <span class="card-edge"></span>
-  <span class="card-main"><span class="card-body"><span class="card-title">{{ item.title }}</span>{% if item.pills %}<span class="card-pills">{% for p in item.pills %}<span class="card-pill{{ ' warn' if p.tip else '' }}"{% if p.tip %} data-tip="{{ p.tip }}"{% endif %}>{{ p.text }}</span>{% endfor %}</span>{% endif %}</span></span>
+  <span class="card-main"><span class="card-body"><span class="card-title">{{ item.title }}</span>{% if item.pills %}<span class="card-pills">{% for p in item.pills %}<span class="card-pill{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}</span>{% endif %}</span></span>
 </button>
 {%- endmacro %}
 
@@ -76,7 +76,7 @@
     <div class="plan-cell" style="grid-row: {{ d.row }}; grid-column: 3">{% for i in d.focus %}{{ task_card(i) }}{% endfor %}</div>
     <div class="plan-cell" style="grid-row: {{ d.row }}; grid-column: 4">{% for i in d.side %}{{ task_card(i) }}{% endfor %}</div>
     <div class="plan-cell c3" style="grid-row: {{ d.row }}; grid-column: 5">{% for i in d.routine %}
-      <button type="button" class="plan-routine tone-{{ AREA_TONE[i.area] }}{{ ' is-done' if i.done else '' }}" data-routine="{{ i.routine }}" data-day="{{ d.day.isoformat() }}" data-day-label="{{ d.day.strftime('%a %d') }}"><span class="grow">{{ i.title }}</span>{% for p in i.pills %}<span class="meta{{ ' warn' if p.tip else '' }}"{% if p.tip %} data-tip="{{ p.tip }}"{% endif %}>{{ p.text }}</span>{% endfor %}</button>
+      <button type="button" class="plan-routine tone-{{ AREA_TONE[i.area] }}{{ ' is-done' if i.done else '' }}" data-routine="{{ i.routine }}" data-day="{{ d.day.isoformat() }}" data-day-label="{{ d.day.strftime('%a %d') }}"><span class="grow">{{ i.title }}</span>{% for p in i.pills %}<span class="meta{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}</button>
     {% endfor %}</div>
     {% endfor %}
   </div>

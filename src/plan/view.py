@@ -31,14 +31,14 @@ class Badge:
 @dataclass
 class Pill:
     text: str
-    tip: str = ''
+    warn: bool = False
 
 
 def pills_for(slot: str, issues: list[Issue], rest: list[str] = (), when: str = '') -> list[Pill]:
     label = slot_label(slot)
     pills = [Pill(when)] if when else []
     if issues:
-        pills.append(Pill(' · '.join(p for p in (label, issues[0].label) if p), ' · '.join(i.detail for i in issues)))
+        pills.append(Pill(' · '.join(p for p in (label, issues[0].label) if p), True))
     elif label:
         pills.append(Pill(label))
     return pills + [Pill(text) for text in rest]
@@ -158,11 +158,9 @@ class Builder:
                     item = self.session_item(s)
                     item.done = s.done
                     (row.focus if s.lane == 'focus' else row.side).append(item)
-            weekday = DAYS[day.weekday()]
-            for r in sorted(plan.rhythm.routines, key=lambda r: _start(r.slot)):
-                if weekday in r.days:
-                    row.routine.append(Item(title=r.title, area=r.area, slot=slot_label(r.slot), routine=r.key,
-                                            pills=pills_for(r.slot, plan.routine_issues(r, day)), done=day in r.done))
+            for r, slot in plan.routines_on(day):
+                row.routine.append(Item(title=r.title, area=r.area, slot=slot_label(slot), routine=r.key,
+                                        pills=pills_for(slot, plan.routine_issues(r, day, slot)), done=day in r.done))
             rows.append(row)
             day += timedelta(days=1)
         return (missed if missed.focus or missed.side else None), rows

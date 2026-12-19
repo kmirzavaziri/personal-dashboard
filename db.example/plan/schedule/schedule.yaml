@@ -9,6 +9,12 @@ claims:
   week: {mon-fri: [19-23], sat-sun: [10-23]}
 - name: commute
   week: {mon-fri: [8-9, 18-19]}
+- name: work
+  dates: 2027-02-08..2027-03-08
+  week: {mon-fri: [9-16]}
+- name: commute
+  dates: 2027-02-08..2027-03-08
+  week: {mon-fri: [8-9, 16-17]}
 - name: sleep
   week: {mon-fri: [0-7, 23-24], sat-sun: [0-10, 23-24]}
 days:

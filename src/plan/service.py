@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 
 from plan.model import (AREAS, DAYS, Epic, Objective, KeyResult, Quarter, Rhythm, Routine, Schedule, Session,
-                        SessionMonth, SubEpic, Task, hours)
+                        SessionMonth, SubEpic, Task, hours, slot_span)
 from plan.schedule import Entry, Issue, check_day
 from transactions.rules import Clock
 
@@ -164,23 +164,26 @@ class Plan:
     def session_issues(self, session: Session) -> list[Issue]:
         return self.issues(session.date).get(session.id, [])
 
-    def routine_issues(self, routine: Routine, day: date) -> list[Issue]:
-        return self.issues(day).get(routine_entry_key(routine), [])
+    def routines_on(self, day: date) -> list[tuple[Routine, str]]:
+        return sorted(((r, slot) for r in self.rhythm.routines for slot in r.slots_on(day)),
+                      key=lambda pair: slot_span(pair[1]) or (1440, 0))
+
+    def routine_issues(self, routine: Routine, day: date, slot: str) -> list[Issue]:
+        return self.issues(day).get(routine_entry_key(routine, slot), [])
 
     def _entries(self, day: date) -> list[Entry]:
         sessions = [Entry(s.id, node.title, s.slot, frozenset({node.epic.area, node.epic.key, *s.tolerates}))
                     for s in self.sessions if s.date == day and (node := self.nodes.get(s.task))]
-        weekday = DAYS[day.weekday()]
-        routines = [Entry(routine_entry_key(r), r.title, r.slot, frozenset({r.area, *r.tolerates}))
-                    for r in self.rhythm.routines if weekday in r.days]
+        routines = [Entry(routine_entry_key(r, slot), r.title, slot, frozenset({r.area, *r.tolerates}))
+                    for r, slot in self.routines_on(day)]
         return sessions + routines
 
     def routine_done(self, routine: Routine, day: date) -> bool:
         return day in routine.done
 
 
-def routine_entry_key(routine: Routine) -> str:
-    return f'routine:{routine.key}'
+def routine_entry_key(routine: Routine, slot: str) -> str:
+    return f'routine:{routine.key}@{slot}'
 
 
 def snapshot(config) -> Plan:

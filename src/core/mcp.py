@@ -63,7 +63,7 @@ def plan_days(services, start=None, end=None):
     day = lo
     while day <= hi:
         lines += [f'  warning {day} {r.key}: {"; ".join(i.detail for i in issues)}'
-                  for r in p.rhythm.routines if (issues := p.routine_issues(r, day))]
+                  for r, slot in p.routines_on(day) if (issues := p.routine_issues(r, day, slot))]
         day += timedelta(days=1)
     return '\n'.join(lines)
 
@@ -340,7 +340,8 @@ TOOLS = [
     ('plan_add_epic', 'Add an epic to an area (life/work/growth), or a sub-epic when parent is an epic key.',
      {'area': _STR, 'name': _STR, 'status': _STR, 'parent': _STR}, ['area', 'name'], plan_add_epic),
     ('plan_epic_status', 'Set an epic active or backlog.', {'key': _STR, 'status': _STR}, ['key', 'status'], plan_epic_status),
-    ('plan_add_task', 'Add a task under an epic or sub-epic ref (e.g. side-project or side-project/blog). Estimate in hours.',
+    ('plan_add_task', 'Add a task under an epic or sub-epic ref (e.g. side-project or side-project/blog). Estimate in hours. '
+     'Titles are at most 42 characters, so they fit one line on a card; put detail in notes.',
      {'parent': _STR, 'title': _STR, 'estimate': _NUM, 'notes': _STR}, ['parent', 'title'], plan_add_task),
     ('plan_edit_task', 'Edit a task; only passed fields change. next=true puts it in the Next section of the Epics tab '
      '(unless it is done or in a current key result).',

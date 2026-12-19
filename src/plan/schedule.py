@@ -39,7 +39,7 @@ def _placement(entry: Entry, claimed: list[tuple[str, Span]]) -> list[Issue]:
         claimants = tuple(dict.fromkeys(name for name, part in claimed if _contains(part, piece)))
         if claimants and not set(claimants) & entry.owners:
             intruded.setdefault(claimants, []).append(piece)
-    return [Issue(' · '.join(name.capitalize() for name in names),
+    return [Issue('Off hours',
                   f'In {" or ".join(names)} time ({", ".join(_label(piece) for piece in _merged(pieces))})')
             for names, pieces in intruded.items()]
 
