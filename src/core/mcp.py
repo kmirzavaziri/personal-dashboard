@@ -67,15 +67,14 @@ def plan_days(services, start=None, end=None, agent=None):
     lo = datetime.fromisoformat(start).date() if start else p.today
     hi = datetime.fromisoformat(end).date() if end else lo + timedelta(days=6)
     lines = [_session_line(p, s) for s in p.sessions if lo <= s.date <= hi and _owned(p, s.task, agent)]
-    if agent:
-        return '\n'.join(lines) or '(no sessions)'
+    routines = [r for r in p.rhythm.routines if not agent or r.agent == agent]
     lines.append('routines:')
-    lines += [f'  {r.key} {r.area} {"/".join(r.days)} {r.slot}{" tolerates " + ",".join(r.tolerates) if r.tolerates else ""} "{r.title}"'
-              for r in p.rhythm.routines]
+    lines += [f'  {r.key} {r.area} {"/".join(r.days)} {r.slot}{" tolerates " + ",".join(r.tolerates) if r.tolerates else ""}'
+              f'{_agent_tag(r)} "{r.title}"' for r in routines]
     day = lo
     while day <= hi:
         lines += [f'  warning {day} {r.key}: {"; ".join(i.detail for i in issues)}'
-                  for r, slot in p.routines_on(day) if (issues := p.routine_issues(r, day, slot))]
+                  for r, slot in p.routines_on(day) if r in routines and (issues := p.routine_issues(r, day, slot))]
         day += timedelta(days=1)
     return '\n'.join(lines)
 
@@ -331,7 +330,7 @@ TOOLS = [
      'status (active/backlog); done=true also lists finished tasks.',
      {'area': _STR, 'status': _STR, 'done': _BOOL, 'agent': _STR}, [], plan_tree),
     ('plan_days', 'List sessions (id, done, date, slot, lane, task ref, title, key result, any schedule warning) between '
-     'start and end (pass agent to list only that agent\'s sessions, without routines; ISO dates; default: the 7 days from today), then the routines and their warnings on those days. '
+     'start and end (pass agent to list only that agent\'s sessions and routines; ISO dates; default: the 7 days from today), then the routines and their warnings on those days. '
      'The schedule (which areas, epics or names claim which hours, and dated days that take another weekday\'s layout) '
      'is data in plan/schedule.',
      {'start': _STR, 'end': _STR, 'agent': _STR}, [], plan_days),
@@ -347,11 +346,11 @@ TOOLS = [
      {'objective': _STR, 'name': _STR, 'deadline': _STR, 'quarter': _STR}, ['objective', 'name'], plan_add_kr),
     ('plan_remove_kr', 'Remove a key result from an objective; its tasks stay in their epics.',
      {'objective': _STR, 'kr': _STR, 'quarter': _STR}, ['objective', 'kr'], plan_remove_kr),
-    ('plan_rm_task', 'Delete a task. Refused while it has sessions or is in a key result; remove those first.',
+    ('plan_rm_task', 'Delete a task. Refused while it has sessions or is in a key result; remove those first (the page\'s Delete button removes them too).',
      {'ref': _STR}, ['ref'], plan_rm_task),
     ('plan_move_task', 'Move a task to another epic or sub-epic (parent like passport or passport/prep); its sessions and key results follow the new ref.',
      {'ref': _STR, 'parent': _STR}, ['ref', 'parent'], plan_move_task),
-    ('plan_set_agent', 'Name the agent (a Claude session, e.g. arm) that takes care of an epic, sub-epic or task; '
+    ('plan_set_agent', 'Name the agent (a Claude session, e.g. arm) that takes care of an epic, sub-epic, task or routine (by its key); '
      'tasks inherit it from their sub-epic and epic. An empty agent clears it.',
      {'ref': _STR, 'agent': _STR}, ['ref'], plan_set_agent),
     ('plan_rename_epic', 'Rename an epic or sub-epic (ref like passport or passport/prep); refs stay the same.',

@@ -428,14 +428,25 @@ def _quarters_listing(task_ref: str) -> list[str]:
             for kr in o.key_results if task_ref in kr.tasks]
 
 
-def remove_task(ref: str) -> Task:
+def remove_task(ref: str, cascade: bool = False) -> Task:
     epic, holder, task = _task_holder(ref)
     sessions = [s.id for m in SessionMonth.objects.all() for s in m.sessions if s.task == ref]
-    if sessions:
-        raise ValueError(f'{ref!r} has {len(sessions)} sessions; remove them first: {", ".join(sessions)}')
     listed = _quarters_listing(ref)
-    if listed:
+    if not cascade and sessions:
+        raise ValueError(f'{ref!r} has {len(sessions)} sessions; remove them first: {", ".join(sessions)}')
+    if not cascade and listed:
         raise ValueError(f'{ref!r} is in {", ".join(listed)}; remove it from the key result first')
+    for month in SessionMonth.objects.all():
+        kept = [s for s in month.sessions if s.task != ref]
+        if len(kept) != len(month.sessions):
+            month.sessions = kept
+            month.save()
+    for quarter in Quarter.objects.all():
+        linked = [kr for o in quarter.objectives for kr in o.key_results if ref in kr.tasks]
+        for kr in linked:
+            kr.tasks = [r for r in kr.tasks if r != ref]
+        if linked:
+            quarter.save()
     holder.tasks.remove(task)
     epic.save()
     return task
@@ -474,6 +485,14 @@ def move_task(ref: str, parent_ref: str) -> str:
 
 
 def set_agent(ref: str, agent: str) -> str:
+    rhythm = Rhythm.objects.get_or_none(key='rhythm')
+    routine = next((r for r in rhythm.routines if r.key == ref), None) if rhythm else None
+    if routine and Epic.objects.get_or_none(key=ref):
+        raise ValueError(f'{ref!r} is both a routine and an epic')
+    if routine:
+        routine.agent = agent
+        rhythm.save()
+        return ref
     parts = ref.split('/')
     epic = Epic.objects.get(key=parts[0])
     sub = next((s for s in epic.subs if s.key == parts[1]), None) if len(parts) == 2 else None

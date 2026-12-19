@@ -123,6 +123,7 @@
     <div class="plan-sesslab" id="pm-lab"></div>
     <div class="plan-sum" id="pm-sum"></div>
     <label class="toggle plan-done" id="pm-toggle" hidden><input type="checkbox" id="pm-done"><span class="toggle-track"></span><span id="pm-done-label">Done</span></label>
+    <div class="plan-actions" id="pm-actions"><button type="button" class="btn btn-link btn-danger" id="pm-delete">Delete task</button></div>
   </div>
 </dialog>
 <script type="application/json" id="plan-data">{{ modal|tojson }}</script>
@@ -142,6 +143,7 @@
       var rows = [['Epic', item.path, item.epic_tone]];
       if (current.kind === 'routine') rows = [['Area', item.path, item.area_tone], ['Repeats', item.when]];
       if (item.kr) rows.push(['Key result', item.kr, item.kr_tone]);
+      if (item.agent) rows.push(['Agent', '@' + item.agent]);
       el('pm-fields').innerHTML = rows.map(function (r) {
         var dot = r[2] ? '<span class="dot" style="--tone: ' + esc(r[2]) + '"></span> ' : '';
         return '<dt>' + esc(r[0]) + '</dt><dd>' + dot + esc(r[1]) + '</dd>';
@@ -179,6 +181,9 @@
       var item = (kind === 'routine' ? DATA.routines : DATA.tasks)[key];
       if (!item) return;
       current = { kind: kind, key: key, item: item, day: day, dayLabel: dayLabel };
+      el('pm-actions').hidden = kind !== 'task';
+      el('pm-delete').textContent = 'Delete task';
+      el('pm-delete').dataset.armed = '';
       render();
       dlg.showModal();
     }
@@ -238,6 +243,16 @@
         if (res.done) item.done.push(day);
         changed = true; render();
       });
+    });
+    el('pm-delete').addEventListener('click', function () {
+      var button = el('pm-delete'), sessions = (current.item.sessions || []).length;
+      if (!button.dataset.armed) {
+        button.dataset.armed = '1';
+        button.textContent = 'Delete permanently' + (sessions ? ' with its ' + sessions + ' session' + (sessions > 1 ? 's' : '') : '') + '?';
+        return;
+      }
+      window.api('/api/plan/tasks/' + current.key.split('/').map(encodeURIComponent).join('/'), 'DELETE')
+        .then(function () { changed = true; dlg.close(); });
     });
     dlg.addEventListener('close', function () {
       if (!changed) return;

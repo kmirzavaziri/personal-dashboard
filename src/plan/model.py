@@ -92,6 +92,7 @@ class Routine(_Strict):
     slot: str = ''
     tolerates: list[str] = []
     moves: list[RoutineMove] = []
+    agent: str = ''
     done: list[date] = []
 
     def slots_on(self, day: date) -> list[str]:

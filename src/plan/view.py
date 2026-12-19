@@ -242,12 +242,13 @@ class Builder:
                 kr_tone=f'var(--c-{OBJECTIVE_TONES[(self.objective_index[found[0].key] - 1) % len(OBJECTIVE_TONES)]})' if found else '',
                 estimate=node.task.estimate,
                 sessions=[dict(id=s.id, day=s.date.day, date=s.date.isoformat(), label=s.date.strftime('%a %d'), slot=slot_label(s.slot),
-                               hours=hours(s.slot) or 1, done=s.done) for s in plan.by_task.get(ref, [])])
+                               hours=hours(s.slot) or 1, done=s.done) for s in plan.by_task.get(ref, [])],
+                agent=plan.agent_of(ref))
         routines = {}
         for r in plan.rhythm.routines:
             routines[r.key] = dict(title=r.title, area=r.area, path=AREA_LABELS[r.area], area_tone=f'var(--c-{AREA_TONE[r.area]})',
                                    when=('Daily' if len(r.days) == 7 else ' '.join(d.capitalize() for d in r.days)) + ' · ' + slot_label(r.slot),
-                                   done=[d.isoformat() for d in r.done])
+                                   done=[d.isoformat() for d in r.done], agent=r.agent)
         return dict(tasks=tasks, routines=routines)
 
     # ---- Epics, Backlog, Done
