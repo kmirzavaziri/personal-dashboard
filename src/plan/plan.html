@@ -114,7 +114,7 @@
 
 
 <dialog class="modal plan-modal" id="plan-modal" aria-labelledby="pm-title">
-  <div class="modal-head"><h2 id="pm-title"></h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+  <div class="modal-head"><h2 id="pm-title"></h2><span class="modal-tools"><button type="button" class="modal-close danger" id="pm-delete" aria-label="Delete task"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></span></div>
   <div class="modal-body">
     <dl class="plan-fields" id="pm-fields"></dl>
     <div class="plan-notes" id="pm-notes"></div>
@@ -123,8 +123,19 @@
     <div class="plan-sesslab" id="pm-lab"></div>
     <div class="plan-sum" id="pm-sum"></div>
     <label class="toggle plan-done" id="pm-toggle" hidden><input type="checkbox" id="pm-done"><span class="toggle-track"></span><span id="pm-done-label">Done</span></label>
-    <div class="plan-actions" id="pm-actions"><button type="button" class="btn btn-link btn-danger" id="pm-delete">Delete task</button></div>
   </div>
+</dialog>
+<dialog class="modal" id="pm-confirm" aria-labelledby="pm-confirm-title">
+  <form method="dialog">
+    <div class="modal-head"><h2 id="pm-confirm-title">Delete task?</h2><button type="button" class="modal-close" data-dismiss aria-label="Close">&times;</button></div>
+    <div class="modal-body">
+      <p class="muted" id="pm-confirm-text"></p>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-dismiss>Cancel</button>
+        <button class="btn btn-danger" value="confirm">Delete</button>
+      </div>
+    </div>
+  </form>
 </dialog>
 <script type="application/json" id="plan-data">{{ modal|tojson }}</script>
 {% endblock %}
@@ -181,9 +192,7 @@
       var item = (kind === 'routine' ? DATA.routines : DATA.tasks)[key];
       if (!item) return;
       current = { kind: kind, key: key, item: item, day: day, dayLabel: dayLabel };
-      el('pm-actions').hidden = kind !== 'task';
-      el('pm-delete').textContent = 'Delete task';
-      el('pm-delete').dataset.armed = '';
+      el('pm-delete').hidden = kind !== 'task';
       render();
       dlg.showModal();
     }
@@ -244,13 +253,17 @@
         changed = true; render();
       });
     });
+    var confirmDlg = el('pm-confirm');
     el('pm-delete').addEventListener('click', function () {
-      var button = el('pm-delete'), sessions = (current.item.sessions || []).length;
-      if (!button.dataset.armed) {
-        button.dataset.armed = '1';
-        button.textContent = 'Delete permanently' + (sessions ? ' with its ' + sessions + ' session' + (sessions > 1 ? 's' : '') : '') + '?';
-        return;
-      }
+      var sessions = (current.item.sessions || []).length;
+      el('pm-confirm-text').textContent = '“' + current.item.title + '” will be removed for good'
+        + (sessions ? ', with its ' + sessions + ' session' + (sessions > 1 ? 's' : '') : '')
+        + (current.item.kr ? ' and its place in ' + current.item.kr : '') + '.';
+      confirmDlg.returnValue = '';
+      confirmDlg.showModal();
+    });
+    confirmDlg.addEventListener('close', function () {
+      if (confirmDlg.returnValue !== 'confirm') return;
       window.api('/api/plan/tasks/' + current.key.split('/').map(encodeURIComponent).join('/'), 'DELETE')
         .then(function () { changed = true; dlg.close(); });
     });

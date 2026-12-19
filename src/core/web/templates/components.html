@@ -719,7 +719,6 @@
   .plan-sesslab { display: flex; gap: 2px; margin-top: 0.35rem; }
   .plan-sesslab span { font-size: 0.68rem; color: var(--faint); text-align: center; overflow: hidden; white-space: nowrap; }
   .plan-done { margin-top: 1rem; }
-  .plan-actions { display: flex; justify-content: flex-end; margin-top: 1rem; }
   .plan-sum { margin-top: 0.4rem; text-align: right; font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   @media (max-width: 860px) {
     .plan-columns { grid-template-columns: 1fr; }
@@ -773,6 +772,9 @@
     background: none; border: none; color: var(--muted); font-size: 1.15rem; line-height: 1; cursor: pointer;
   }
   .modal-close:hover { background: var(--hover); color: var(--strong); }
+  .modal-close.danger { color: var(--red); }
+  .modal-close.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+  .modal-tools { display: inline-flex; align-items: center; gap: 0.15rem; flex: none; }
 
   .toast {
     position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 1100;
