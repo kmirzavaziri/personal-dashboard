@@ -140,6 +140,11 @@ def plan_move_task(services, ref, parent):
     return f'{ref} -> {plan.move_task(ref, parent)} (sessions and key results follow)'
 
 
+def plan_routine_check(services, routine, date_=None, state='done'):
+    day = datetime.fromisoformat(date_).date() if date_ else _p(services).today
+    return f'{routine} {day} -> {plan.set_routine_state(routine, day, state)}'
+
+
 def plan_set_agent(services, ref, agent=''):
     return f'{plan.set_agent(ref, agent)} -> {"@" + agent if agent else "no agent"}'
 
@@ -350,6 +355,8 @@ TOOLS = [
      {'ref': _STR}, ['ref'], plan_rm_task),
     ('plan_move_task', 'Move a task to another epic or sub-epic (parent like passport or passport/prep); its sessions and key results follow the new ref.',
      {'ref': _STR, 'parent': _STR}, ['ref', 'parent'], plan_move_task),
+    ('plan_routine_check', 'Mark a routine done, skipped (on purpose, not counted as done or missed) or open for a day '
+     '(date_ YYYY-MM-DD; default today).', {'routine': _STR, 'date_': _STR, 'state': _STR}, ['routine'], plan_routine_check),
     ('plan_set_agent', 'Name the agent (a Claude session, e.g. arm) that takes care of an epic, sub-epic, task or routine (by its key); '
      'tasks inherit it from their sub-epic and epic. An empty agent clears it.',
      {'ref': _STR, 'agent': _STR}, ['ref'], plan_set_agent),

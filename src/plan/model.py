@@ -94,6 +94,10 @@ class Routine(_Strict):
     moves: list[RoutineMove] = []
     agent: str = ''
     done: list[date] = []
+    skipped: list[date] = []
+
+    def state_on(self, day: date) -> str:
+        return 'done' if day in self.done else 'skipped' if day in self.skipped else 'open'
 
     def slots_on(self, day: date) -> list[str]:
         regular = [self.slot] if DAYS[day.weekday()] in self.days and all(m.date != day for m in self.moves) else []

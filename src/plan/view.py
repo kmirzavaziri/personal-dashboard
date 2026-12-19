@@ -57,6 +57,7 @@ class Item:
     epic: str = ''  # epic key, for the Days filter
     objective: str = ''  # objective key, for the Days filter
     lane: str = 'side'
+    skipped: bool = False
 
 
 HEIGHT_BY_MINUTES = ((15, 19), (30, 22), (60, 38), (120, 74), (240, 110), (360, 130), (480, 150), (960, 170))
@@ -200,7 +201,8 @@ class Builder:
             for r, slot in plan.routines_on(day):
                 entries.append((slot_span(slot), Item(
                     title=r.title, area=r.area, slot=slot_label(slot), routine=r.key, lane='routine',
-                    tone=AREA_TONE[r.area], pills=pills_for(plan.routine_issues(r, day, slot)), done=day in r.done)))
+                    tone=AREA_TONE[r.area], pills=pills_for(plan.routine_issues(r, day, slot)),
+                    done=day in r.done, skipped=day in r.skipped)))
             window = plan.schedule.visible(day) if plan.schedule else (0, 1440)
             minute = now[0] * 60 + now[1] if day == today else None
             rows.append(DayRow(day=day, today=day == today, row=next_row, track=build_track(entries, window, minute)))
@@ -248,7 +250,8 @@ class Builder:
         for r in plan.rhythm.routines:
             routines[r.key] = dict(title=r.title, area=r.area, path=AREA_LABELS[r.area], area_tone=f'var(--c-{AREA_TONE[r.area]})',
                                    when=('Daily' if len(r.days) == 7 else ' '.join(d.capitalize() for d in r.days)) + ' · ' + slot_label(r.slot),
-                                   done=[d.isoformat() for d in r.done], agent=r.agent)
+                                   done=[d.isoformat() for d in r.done], skipped=[d.isoformat() for d in r.skipped],
+                                   agent=r.agent)
         return dict(tasks=tasks, routines=routines)
 
     # ---- Epics, Backlog, Done

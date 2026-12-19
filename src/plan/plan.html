@@ -8,7 +8,7 @@
 
 {% macro plan_row(block, day) -%}
 {%- set i = block.item -%}
-<button type="button" class="plan-row lane-{{ i.lane }} tone-{{ i.tone }}{{ ' tall' if block.height > 30 else '' }}{{ ' is-done' if i.done else '' }}" style="--h: {{ block.height }}px"
+<button type="button" class="plan-row lane-{{ i.lane }} tone-{{ i.tone }}{{ ' tall' if block.height > 30 else '' }}{{ ' is-done' if i.done else '' }}{{ ' is-skipped' if i.skipped else '' }}" style="--h: {{ block.height }}px"
   {%- if i.routine %} data-routine="{{ i.routine }}" data-day="{{ day.isoformat() }}" data-day-label="{{ day.strftime('%a %d') }}"{% else %} data-task="{{ i.task }}" data-epic="{{ i.epic }}" data-objective="{{ i.objective }}"{% endif %}>
   {%- if i.slot %}<span class="plan-at">{{ i.slot.split('–')[0] }}</span>{% endif %}<span class="grow">{{ i.title }}</span>{% for p in i.pills %}<span class="card-pill{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}{% if i.slot %}<span class="plan-time">{{ i.slot }}</span>{% endif %}
   {%- if block.now is not none %}<span class="plan-now" style="--at: {{ block.now }}" aria-hidden="true"></span>{% endif %}
@@ -122,6 +122,7 @@
     <div class="plan-sessbar" id="pm-bar"></div>
     <div class="plan-sesslab" id="pm-lab"></div>
     <div class="plan-sum" id="pm-sum"></div>
+    <div class="plan-state" id="pm-state" hidden><span class="plan-state-day" id="pm-state-day"></span><span class="seg" role="group" aria-label="Routine state">{% for s, label in (('done', 'Done'), ('skipped', 'Skip'), ('open', 'Open')) %}<button type="button" data-state="{{ s }}" aria-pressed="false">{{ label }}</button>{% endfor %}</span></div>
     <label class="toggle plan-done" id="pm-toggle" hidden><input type="checkbox" id="pm-done"><span class="toggle-track"></span><span id="pm-done-label">Done</span></label>
   </div>
 </dialog>
@@ -163,10 +164,12 @@
       el('pm-notes').hidden = !item.notes;
       var routine = current.kind === 'routine', single = !routine && sessions.length === 1;
       ['pm-cap', 'pm-bar', 'pm-lab', 'pm-sum'].forEach(function (id) { el(id).hidden = routine || single; });
-      el('pm-toggle').hidden = !(routine || single);
+      el('pm-toggle').hidden = !single;
+      el('pm-state').hidden = !routine;
       if (routine) {
-        el('pm-done').checked = item.done.indexOf(current.day) >= 0;
-        el('pm-done-label').textContent = 'Done on ' + current.dayLabel;
+        var state = item.done.indexOf(current.day) >= 0 ? 'done' : item.skipped.indexOf(current.day) >= 0 ? 'skipped' : 'open';
+        el('pm-state-day').textContent = current.dayLabel;
+        el('pm-state').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.state === state)); });
         return;
       }
       if (single) {
@@ -240,16 +243,19 @@
       }
     });
     el('pm-done').addEventListener('change', function () {
+      var item = current.item;
+      var s = item.sessions[0];
+      window.api('/api/plan/sessions/' + encodeURIComponent(s.id) + '/toggle')
+        .then(function (res) { s.done = res.done; changed = true; render(); });
+    });
+    el('pm-state').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-state]');
+      if (!b) return;
       var item = current.item, day = current.day;
-      if (current.kind !== 'routine') {
-        var s = item.sessions[0];
-        window.api('/api/plan/sessions/' + encodeURIComponent(s.id) + '/toggle')
-          .then(function (res) { s.done = res.done; changed = true; render(); });
-        return;
-      }
-      window.api('/api/plan/routines/' + encodeURIComponent(current.key) + '/toggle', 'POST', { day: day }).then(function (res) {
+      window.api('/api/plan/routines/' + encodeURIComponent(current.key) + '/state', 'POST', { day: day, state: b.dataset.state }).then(function (res) {
         item.done = item.done.filter(function (d) { return d !== day; });
-        if (res.done) item.done.push(day);
+        item.skipped = item.skipped.filter(function (d) { return d !== day; });
+        if (res.state !== 'open') item[res.state].push(day);
         changed = true; render();
       });
     });

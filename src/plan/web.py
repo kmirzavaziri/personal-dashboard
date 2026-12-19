@@ -24,9 +24,10 @@ def make_plan_bp(services) -> Blueprint:
         service.remove_task(ref, cascade=True)
         return jsonify(ok=True)
 
-    @bp.post('/api/plan/routines/<key>/toggle')
-    def toggle_routine(key: str):
-        day = date.fromisoformat((request.get_json(force=True, silent=True) or {}).get('day') or service.today(services.config).isoformat())
-        return jsonify(ok=True, done=service.toggle_routine(key, day))
+    @bp.post('/api/plan/routines/<key>/state')
+    def set_routine_state(key: str):
+        body = request.get_json(force=True, silent=True) or {}
+        day = date.fromisoformat(body.get('day') or service.today(services.config).isoformat())
+        return jsonify(ok=True, state=service.set_routine_state(key, day, body.get('state', 'done')))
 
     return bp

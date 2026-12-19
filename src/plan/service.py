@@ -270,18 +270,23 @@ def remove_session(session_id: str) -> None:
     month.save()
 
 
-def toggle_routine(key: str, day: date) -> bool:
+ROUTINE_STATES = ('done', 'skipped', 'open')
+
+
+def set_routine_state(key: str, day: date, state: str) -> str:
+    if state not in ROUTINE_STATES:
+        raise ValueError(f'{state!r} is not one of {", ".join(ROUTINE_STATES)}')
     rhythm = Rhythm.objects.get(key='rhythm')
     routine = next((r for r in rhythm.routines if r.key == key), None)
     if routine is None:
         raise KeyError(f'No routine {key!r}')
-    if day in routine.done:
-        routine.done.remove(day)
-    else:
-        routine.done.append(day)
-        routine.done.sort()
+    routine.done = sorted(d for d in routine.done if d != day)
+    routine.skipped = sorted(d for d in routine.skipped if d != day)
+    if state != 'open':
+        getattr(routine, state).append(day)
+        getattr(routine, state).sort()
     rhythm.save()
-    return day in routine.done
+    return routine.state_on(day)
 
 
 def add_task(parent_ref: str, title: str, estimate: float = 0, notes: str = '') -> str:
