@@ -32,11 +32,13 @@ class Task(_Strict):
     notes: str = ''
     next: bool = False  # picked to do soon, outside the quarter's key results
     archived: bool = False  # finished before the plan existed, so it has no sessions
+    agent: str = ''
 
 
 class SubEpic(_Strict):
     key: str
     name: str
+    agent: str = ''
     tasks: list[Task] = []
 
 
@@ -48,6 +50,7 @@ class Epic(Model):
     name: str
     status: Literal['active', 'backlog'] = 'active'
     order: int = 0
+    agent: str = ''
     tasks: list[Task] = []
     subs: list[SubEpic] = []
 

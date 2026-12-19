@@ -112,6 +112,11 @@ class Plan:
             return [node]
         return [t for child in node.children for t in self.tasks_under(child)]
 
+    def agent_of(self, ref: str) -> str:
+        node = self.node(ref)
+        owners = (node.task, node.sub, node.epic)
+        return next((owner.agent for owner in owners if owner is not None and owner.agent), '')
+
     def key_result_for(self, task_ref: str) -> tuple[Objective, KeyResult] | None:
         """The key result that lists this task, if any."""
         return self._kr_of.get(task_ref)
@@ -466,6 +471,19 @@ def move_task(ref: str, parent_ref: str) -> str:
         if listed:
             quarter.save()
     return new_ref
+
+
+def set_agent(ref: str, agent: str) -> str:
+    parts = ref.split('/')
+    epic = Epic.objects.get(key=parts[0])
+    sub = next((s for s in epic.subs if s.key == parts[1]), None) if len(parts) == 2 else None
+    if len(parts) == 1 or sub:
+        (sub or epic).agent = agent
+    else:
+        epic, _, task = _task_holder(ref)
+        task.agent = agent
+    epic.save()
+    return ref
 
 
 def rename_epic(ref: str, name: str) -> str:

@@ -32,31 +32,43 @@ def _session_line(p, s):
     return f'{s.id} [{"x" if s.done else " "}] {s.date} {s.slot or "-"} {s.lane}{tolerates} {s.task} "{node.title}"{tag}{warning}'
 
 
-def plan_tree(services, area=None, status=None, done=False):
+def _owned(p, ref, agent):
+    return not agent or p.agent_of(ref) == agent
+
+
+def _agent_tag(owner):
+    return f' @{owner.agent}' if owner and owner.agent else ''
+
+
+def plan_tree(services, area=None, status=None, done=False, agent=None):
     p = _p(services)
     lines = []
     for epic in p.epics:
         if (area and epic.area != area) or (status and epic.status != status):
             continue
-        lines.append(f'{epic.area} | {epic.key} "{epic.name}" [{epic.status}] {p.progress(epic.key).tip}')
+        if agent and not any(_owned(p, t.ref, agent) for t in p.tasks_under(p.node(epic.key))):
+            continue
+        lines.append(f'{epic.area} | {epic.key} "{epic.name}" [{epic.status}]{_agent_tag(epic)} {p.progress(epic.key).tip}')
         for child in p.node(epic.key).children:
             nodes = [child] if child.kind == 'task' else child.children
-            if child.kind == 'sub':
-                lines.append(f'  {child.ref} "{child.title}" {p.progress(child.ref).tip}')
+            if child.kind == 'sub' and any(_owned(p, t.ref, agent) for t in nodes):
+                lines.append(f'  {child.ref} "{child.title}"{_agent_tag(child.sub)} {p.progress(child.ref).tip}')
             for t in nodes:
                 prog = p.task_progress(t.ref)
-                if prog.finished and not done:
+                if (prog.finished and not done) or not _owned(p, t.ref, agent):
                     continue
                 est = f' est {t.task.estimate:g}h' if t.task.estimate else ''
-                lines.append(f'    {t.ref} "{t.title}"{est} [{p.section(t.ref)}] {prog.tip}')
+                lines.append(f'    {t.ref} "{t.title}"{est}{_agent_tag(t.task)} [{p.section(t.ref)}] {prog.tip}')
     return '\n'.join(lines) or '(empty)'
 
 
-def plan_days(services, start=None, end=None):
+def plan_days(services, start=None, end=None, agent=None):
     p = _p(services)
     lo = datetime.fromisoformat(start).date() if start else p.today
     hi = datetime.fromisoformat(end).date() if end else lo + timedelta(days=6)
-    lines = [_session_line(p, s) for s in p.sessions if lo <= s.date <= hi]
+    lines = [_session_line(p, s) for s in p.sessions if lo <= s.date <= hi and _owned(p, s.task, agent)]
+    if agent:
+        return '\n'.join(lines) or '(no sessions)'
     lines.append('routines:')
     lines += [f'  {r.key} {r.area} {"/".join(r.days)} {r.slot}{" tolerates " + ",".join(r.tolerates) if r.tolerates else ""} "{r.title}"'
               for r in p.rhythm.routines]
@@ -127,6 +139,10 @@ def plan_rm_task(services, ref):
 
 def plan_move_task(services, ref, parent):
     return f'{ref} -> {plan.move_task(ref, parent)} (sessions and key results follow)'
+
+
+def plan_set_agent(services, ref, agent=''):
+    return f'{plan.set_agent(ref, agent)} -> {"@" + agent if agent else "no agent"}'
 
 
 def plan_rename_epic(services, ref, name):
@@ -311,14 +327,14 @@ _OBJ = {'type': 'object'}
 _ANY = {}
 
 TOOLS = [
-    ('plan_tree', 'Show epics, sub-epics and open tasks with refs and progress. Filter by area (life/work/growth) or '
+    ('plan_tree', 'Show epics, sub-epics and open tasks with refs and progress; @name marks the agent that owns them. Pass agent to see only the tasks that agent owns (a task inherits its sub-epic\'s or epic\'s agent). Filter by area (life/work/growth) or '
      'status (active/backlog); done=true also lists finished tasks.',
-     {'area': _STR, 'status': _STR, 'done': _BOOL}, [], plan_tree),
+     {'area': _STR, 'status': _STR, 'done': _BOOL, 'agent': _STR}, [], plan_tree),
     ('plan_days', 'List sessions (id, done, date, slot, lane, task ref, title, key result, any schedule warning) between '
-     'start and end (ISO dates; default: the 7 days from today), then the routines and their warnings on those days. '
+     'start and end (pass agent to list only that agent\'s sessions, without routines; ISO dates; default: the 7 days from today), then the routines and their warnings on those days. '
      'The schedule (which areas, epics or names claim which hours, and dated days that take another weekday\'s layout) '
      'is data in plan/schedule.',
-     {'start': _STR, 'end': _STR}, [], plan_days),
+     {'start': _STR, 'end': _STR, 'agent': _STR}, [], plan_days),
     ('plan_quarter', 'Show the current quarter: objectives, key results with progress and deadlines, and each key result\'s tasks. '
      'A key result is done when all its tasks are; an objective\'s progress is done tasks over all its key results\' tasks.', {}, [], plan_quarter),
     ('plan_kr_add_task', 'Add a task (ref like epic/task) to a key result, e.g. objective O2, kr KR5. A task belongs to at most one key result.',
@@ -335,6 +351,9 @@ TOOLS = [
      {'ref': _STR}, ['ref'], plan_rm_task),
     ('plan_move_task', 'Move a task to another epic or sub-epic (parent like passport or passport/prep); its sessions and key results follow the new ref.',
      {'ref': _STR, 'parent': _STR}, ['ref', 'parent'], plan_move_task),
+    ('plan_set_agent', 'Name the agent (a Claude session, e.g. arm) that takes care of an epic, sub-epic or task; '
+     'tasks inherit it from their sub-epic and epic. An empty agent clears it.',
+     {'ref': _STR, 'agent': _STR}, ['ref'], plan_set_agent),
     ('plan_rename_epic', 'Rename an epic or sub-epic (ref like passport or passport/prep); refs stay the same.',
      {'ref': _STR, 'name': _STR}, ['ref', 'name'], plan_rename_epic),
     ('plan_add_epic', 'Add an epic to an area (life/work/growth), or a sub-epic when parent is an epic key.',

@@ -10,13 +10,13 @@
 {%- set i = block.item -%}
 <button type="button" class="plan-row lane-{{ i.lane }} tone-{{ i.tone }}{{ ' tall' if block.height > 30 else '' }}{{ ' is-done' if i.done else '' }}" style="--h: {{ block.height }}px"
   {%- if i.routine %} data-routine="{{ i.routine }}" data-day="{{ day.isoformat() }}" data-day-label="{{ day.strftime('%a %d') }}"{% else %} data-task="{{ i.task }}" data-epic="{{ i.epic }}" data-objective="{{ i.objective }}"{% endif %}>
-  <span class="grow">{{ i.title }}</span>{% for p in i.pills %}<span class="card-pill{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}{% if i.slot %}<span class="plan-time">{{ i.slot }}</span>{% endif %}
+  {%- if i.slot %}<span class="plan-at">{{ i.slot.split('–')[0] }}</span>{% endif %}<span class="grow">{{ i.title }}</span>{% for p in i.pills %}<span class="card-pill{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}{% if i.slot %}<span class="plan-time">{{ i.slot }}</span>{% endif %}
   {%- if block.now is not none %}<span class="plan-now" style="--at: {{ block.now }}" aria-hidden="true"></span>{% endif %}
 </button>
 {%- endmacro %}
 
 {% macro plan_track(row, extra='') -%}
-<div class="plan-track{{ extra }}" style="grid-row: {{ row.row }}">{% for b in row.track %}{% if b.item %}{{ plan_row(b, row.day) }}{% else %}<div class="plan-gap" style="--h: {{ b.height }}px">{% if b.now is not none %}<span class="plan-now" style="--at: {{ b.now }}" aria-hidden="true"></span>{% endif %}</div>{% endif %}{% endfor %}</div>
+<div class="plan-track{{ extra }}" style="grid-row: {{ row.row }}">{% for b in row.track %}{% if b.item %}{{ plan_row(b, row.day) }}{% else %}<div class="plan-gap{{ ' tall' if b.height > 30 else '' }}" style="--h: {{ b.height }}px"><span class="plan-at">{{ b.at }}</span><span class="plan-free">free</span>{% if b.now is not none %}<span class="plan-now" style="--at: {{ b.now }}" aria-hidden="true"></span>{% endif %}</div>{% endif %}{% endfor %}</div>
 {%- endmacro %}
 
 {% macro areas_view(blocks, faded=False) -%}

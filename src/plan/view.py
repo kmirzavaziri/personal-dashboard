@@ -5,7 +5,7 @@ from pathlib import Path
 
 from core.labels import PALETTE_NAMES
 from core.web.templating import make_env
-from plan.model import AREA_LABELS, AREAS, DAYS, hours, slot_span
+from plan.model import AREA_LABELS, AREAS, DAYS, clock, hours, slot_span
 from plan.schedule import Issue
 from plan.service import Plan, Progress, local_now, snapshot
 
@@ -76,6 +76,7 @@ class Block:
     height: int
     item: Item | None = None
     now: float | None = None
+    at: str = ''
 
 
 @dataclass
@@ -94,13 +95,13 @@ def build_track(entries: list[tuple[tuple[int, int] | None, Item]], window: tupl
     track, cursor, spans = [], start, []
     for span, item in timed:
         if span[0] > cursor:
-            track.append(Block(height(span[0] - cursor)))
+            track.append(Block(height(span[0] - cursor), at=clock(cursor)))
             spans.append((cursor, span[0]))
         track.append(Block(height(span[1] - span[0]), item))
         spans.append(span)
         cursor = max(cursor, span[1])
     if end > cursor:
-        track.append(Block(height(end - cursor)))
+        track.append(Block(height(end - cursor), at=clock(cursor)))
         spans.append((cursor, end))
     if now is not None and track:
         at = next((i for i, (a, b) in enumerate(spans) if a <= now < b), None)
