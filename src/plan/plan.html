@@ -6,11 +6,17 @@
 
 
 
-{% macro task_card(item) -%}
-<button type="button" class="card row-layout tone-{{ item.tone }}{{ ' is-done' if item.done else '' }}" data-task="{{ item.task }}" data-epic="{{ item.epic }}" data-objective="{{ item.objective }}">
-  <span class="card-edge"></span>
-  <span class="card-main"><span class="card-body"><span class="card-title">{{ item.title }}</span>{% if item.pills %}<span class="card-pills">{% for p in item.pills %}<span class="card-pill{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}</span>{% endif %}</span></span>
+{% macro plan_row(block, day) -%}
+{%- set i = block.item -%}
+<button type="button" class="plan-row lane-{{ i.lane }} tone-{{ i.tone }}{{ ' tall' if block.height > 30 else '' }}{{ ' is-done' if i.done else '' }}" style="--h: {{ block.height }}px"
+  {%- if i.routine %} data-routine="{{ i.routine }}" data-day="{{ day.isoformat() }}" data-day-label="{{ day.strftime('%a %d') }}"{% else %} data-task="{{ i.task }}" data-epic="{{ i.epic }}" data-objective="{{ i.objective }}"{% endif %}>
+  <span class="grow">{{ i.title }}</span>{% for p in i.pills %}<span class="card-pill{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}{% if i.slot %}<span class="plan-time">{{ i.slot }}</span>{% endif %}
+  {%- if block.now is not none %}<span class="plan-now" style="--at: {{ block.now }}" aria-hidden="true"></span>{% endif %}
 </button>
+{%- endmacro %}
+
+{% macro plan_track(row, extra='') -%}
+<div class="plan-track{{ extra }}" style="grid-row: {{ row.row }}">{% for b in row.track %}{% if b.item %}{{ plan_row(b, row.day) }}{% else %}<div class="plan-gap" style="--h: {{ b.height }}px">{% if b.now is not none %}<span class="plan-now" style="--at: {{ b.now }}" aria-hidden="true"></span>{% endif %}</div>{% endif %}{% endfor %}</div>
 {%- endmacro %}
 
 {% macro areas_view(blocks, faded=False) -%}
@@ -59,25 +65,19 @@
     <select id="plan-filter-objective" class="input-quiet tone" aria-label="Filter by objective">
       <option value="" data-tone="var(--faint)">All objectives</option>{% for key, label, tone in filters.objectives %}<option value="{{ key }}" data-tone="{{ tone }}">{{ label }}</option>{% endfor %}
     </select>
+    <label class="toggle"><input type="checkbox" id="plan-scaled" checked><span class="toggle-track" aria-hidden="true"></span>Scale by time</label>
     <label class="toggle"><input type="checkbox" id="plan-show-done"><span class="toggle-track" aria-hidden="true"></span>Show done</label>
   </div>
   <div class="plan-days">
-    <div class="plan-hd caps"></div><div class="plan-hd caps"></div><div class="plan-hd caps">Focus</div><div class="plan-hd caps">Side</div><div class="plan-hd caps c3">Routine</div>
     {% if missed %}
-    <div class="plan-mon" style="grid-row: 2"></div>
-    <div class="plan-day" style="grid-row: 2"><span class="plan-daytag"><b style="color: var(--strong)">Missed</b></span></div>
-    <div class="plan-cell" style="grid-row: 2; grid-column: 3">{% for i in missed.focus %}{{ task_card(i) }}{% endfor %}</div>
-    <div class="plan-cell" style="grid-row: 2; grid-column: 4">{% for i in missed.side %}{{ task_card(i) }}{% endfor %}</div>
-    <div class="plan-cell c3" style="grid-row: 2; grid-column: 5"></div>
+    <div class="plan-mon" style="grid-row: 1"></div>
+    <div class="plan-day" style="grid-row: 1"><span class="plan-daytag"><b style="color: var(--strong)">Missed</b></span></div>
+    {{ plan_track(missed, ' is-list') }}
     {% endif %}
     {% for m in months %}<div class="plan-mon" style="grid-row: {{ m.row }} / span {{ m.span }}"><span class="caps">{{ m.label }}</span></div>{% endfor %}
     {% for d in days %}
     <div class="plan-day" style="grid-row: {{ d.row }}"><span class="plan-daytag{{ ' now' if d.today else '' }}"><b>{{ d.day.strftime('%a') }}</b> <span class="plan-date">{{ '%02d' % d.day.day }}</span></span></div>
-    <div class="plan-cell" style="grid-row: {{ d.row }}; grid-column: 3">{% for i in d.focus %}{{ task_card(i) }}{% endfor %}</div>
-    <div class="plan-cell" style="grid-row: {{ d.row }}; grid-column: 4">{% for i in d.side %}{{ task_card(i) }}{% endfor %}</div>
-    <div class="plan-cell c3" style="grid-row: {{ d.row }}; grid-column: 5">{% for i in d.routine %}
-      <button type="button" class="plan-routine tone-{{ AREA_TONE[i.area] }}{{ ' is-done' if i.done else '' }}" data-routine="{{ i.routine }}" data-day="{{ d.day.isoformat() }}" data-day-label="{{ d.day.strftime('%a %d') }}"><span class="grow">{{ i.title }}</span>{% for p in i.pills %}<span class="meta{{ ' warn' if p.warn else '' }}">{{ p.text }}</span>{% endfor %}</button>
-    {% endfor %}</div>
+    {{ plan_track(d) }}
     {% endfor %}
   </div>
 </div>
@@ -182,21 +182,28 @@
       render();
       dlg.showModal();
     }
-    var fEpic = el('plan-filter-epic'), fObj = el('plan-filter-objective'), fDone = el('plan-show-done');
+    var fEpic = el('plan-filter-epic'), fObj = el('plan-filter-objective'), fDone = el('plan-show-done'), fScaled = el('plan-scaled');
     var daysGrid = document.querySelector('.plan-days');
-    try { fDone.checked = sessionStorage.getItem('plan:show-done') === '1'; } catch (e) {}
+    try {
+      fDone.checked = sessionStorage.getItem('plan:show-done') === '1';
+      fScaled.checked = sessionStorage.getItem('plan:equal') !== '1';
+    } catch (e) {}
     function applyDone() {
       daysGrid.classList.toggle('show-done', fDone.checked);
-      try { sessionStorage.setItem('plan:show-done', fDone.checked ? '1' : ''); } catch (e) {}
+      daysGrid.classList.toggle('equal', !fScaled.checked);
+      try {
+        sessionStorage.setItem('plan:show-done', fDone.checked ? '1' : '');
+        sessionStorage.setItem('plan:equal', fScaled.checked ? '' : '1');
+      } catch (e) {}
     }
-    fDone.addEventListener('change', applyDone);
+    [fDone, fScaled].forEach(function (f) { f.addEventListener('change', applyDone); });
     applyDone();
     function applyFilters() {
       var epic = fEpic.value, obj = fObj.value, any = epic || obj;
-      document.querySelectorAll('.plan-days [data-task]').forEach(function (card) {
-        card.hidden = (epic && card.dataset.epic !== epic) || (obj && card.dataset.objective !== obj);
+      document.querySelectorAll('.plan-days [data-task]').forEach(function (row) {
+        row.classList.toggle('is-filtered', !!((epic && row.dataset.epic !== epic) || (obj && row.dataset.objective !== obj)));
       });
-      document.querySelectorAll('.plan-days .plan-routine').forEach(function (r) { r.hidden = !!any; });
+      document.querySelectorAll('.plan-days [data-routine]').forEach(function (row) { row.classList.toggle('is-filtered', !!any); });
       try { sessionStorage.setItem('plan:filters', JSON.stringify({ epic: epic, obj: obj })); } catch (e) {}
     }
     try {

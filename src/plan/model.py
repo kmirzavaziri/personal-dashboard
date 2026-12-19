@@ -162,6 +162,7 @@ class Schedule(Model):
     key: str = 'schedule'
     claims: list[Claim] = []
     days: list[DayLayout] = []
+    offscreen: list[str] = []
 
     def layout(self, day: date) -> Weekday:
         override = next((d for d in self.days if d.covers(day)), None)
@@ -170,6 +171,12 @@ class Schedule(Model):
     def claimed(self, day: date) -> list[tuple[str, tuple[int, int]]]:
         weekday = self.layout(day)
         return [(claim.name, span) for claim in self.active_claims(day) for span in claim.spans(weekday)]
+
+    def visible(self, day: date) -> tuple[int, int]:
+        hidden = [span for name, span in self.claimed(day) if name in self.offscreen]
+        start = max((end for begin, end in hidden if begin == 0), default=0)
+        end = min((begin for begin, finish in hidden if finish == 1440), default=1440)
+        return start, end
 
     def active_claims(self, day: date) -> list[Claim]:
         dated = {claim.name for claim in self.claims if claim.dates and claim.covers(day)}

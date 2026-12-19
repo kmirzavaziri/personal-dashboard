@@ -1,12 +1,13 @@
 from dataclasses import dataclass, field
+import math
 from datetime import date, timedelta
 from pathlib import Path
 
 from core.labels import PALETTE_NAMES
 from core.web.templating import make_env
-from plan.model import AREA_LABELS, AREAS, DAYS, hours
+from plan.model import AREA_LABELS, AREAS, DAYS, hours, slot_span
 from plan.schedule import Issue
-from plan.service import Plan, Progress, snapshot
+from plan.service import Plan, Progress, local_now, snapshot
 
 HERE = Path(__file__).parent
 _jinja = make_env(HERE)
@@ -34,13 +35,10 @@ class Pill:
     warn: bool = False
 
 
-def pills_for(slot: str, issues: list[Issue], rest: list[str] = (), when: str = '') -> list[Pill]:
-    label = slot_label(slot)
+def pills_for(issues: list[Issue], rest: list[str] = (), when: str = '') -> list[Pill]:
     pills = [Pill(when)] if when else []
     if issues:
-        pills.append(Pill(' · '.join(p for p in (label, issues[0].label) if p), True))
-    elif label:
-        pills.append(Pill(label))
+        pills.append(Pill(issues[0].label, True))
     return pills + [Pill(text) for text in rest]
 
 
@@ -58,16 +56,61 @@ class Item:
     tone: str = 'faint'  # edge colour: the objective's, or neutral outside the quarter's key results
     epic: str = ''  # epic key, for the Days filter
     objective: str = ''  # objective key, for the Days filter
+    lane: str = 'side'
+
+
+HEIGHT_BY_MINUTES = ((15, 19), (30, 22), (60, 38), (120, 74), (240, 110), (360, 130), (480, 150), (960, 170))
+
+
+def height(minutes: int) -> int:
+    first, last = HEIGHT_BY_MINUTES[0], HEIGHT_BY_MINUTES[-1]
+    minutes = min(max(minutes, first[0]), last[0])
+    for (lo, lo_px), (hi, hi_px) in zip(HEIGHT_BY_MINUTES, HEIGHT_BY_MINUTES[1:]):
+        if minutes <= hi:
+            return round(lo_px + (hi_px - lo_px) * math.log(minutes / lo) / math.log(hi / lo))
+    return last[1]
+
+
+@dataclass
+class Block:
+    height: int
+    item: Item | None = None
+    now: float | None = None
 
 
 @dataclass
 class DayRow:
     day: date
     today: bool
-    focus: list[Item] = field(default_factory=list)
-    side: list[Item] = field(default_factory=list)
-    routine: list[Item] = field(default_factory=list)
+    track: list[Block] = field(default_factory=list)
     row: int = 0
+
+
+def build_track(entries: list[tuple[tuple[int, int] | None, Item]], window: tuple[int, int],
+                now: int | None) -> list[Block]:
+    timed = sorted(((span, item) for span, item in entries if span), key=lambda pair: pair[0])
+    start = min([window[0]] + [span[0] for span, _ in timed])
+    end = max([window[1]] + [span[1] for span, _ in timed])
+    track, cursor, spans = [], start, []
+    for span, item in timed:
+        if span[0] > cursor:
+            track.append(Block(height(span[0] - cursor)))
+            spans.append((cursor, span[0]))
+        track.append(Block(height(span[1] - span[0]), item))
+        spans.append(span)
+        cursor = max(cursor, span[1])
+    if end > cursor:
+        track.append(Block(height(end - cursor)))
+        spans.append((cursor, end))
+    if now is not None and track:
+        at = next((i for i, (a, b) in enumerate(spans) if a <= now < b), None)
+        if at is None:
+            at, fraction = (0, 0.0) if now < start else (len(track) - 1, 1.0)
+        else:
+            a, b = spans[at]
+            fraction = (now - a) / (b - a)
+        track[at].now = round(fraction, 3)
+    return track + [Block(height(0), item) for span, item in entries if not span]
 
 
 @dataclass
@@ -130,40 +173,39 @@ class Builder:
         node = self.plan.node(session.task)
         badge = self.badge_for_task(session.task)
         rest = badge.label.split('·') if badge else [node.epic.name] + ([node.sub.name] if node.sub else [])
-        parts = pills_for(session.slot, self.plan.session_issues(session), rest, when)
+        parts = pills_for(self.plan.session_issues(session), rest, when)
         found = self.plan.key_result_for(session.task)
         return Item(title=node.title, area=node.epic.area, slot=slot_label(session.slot), badge=badge,
-                    session=session.id, task=session.task, pills=parts,
+                    session=session.id, task=session.task, pills=parts, lane=session.lane,
                     epic=node.epic.key, objective=found[0].key if found else '',
                     tone=OBJECTIVE_TONES[(self.objective_index[found[0].key] - 1) % len(OBJECTIVE_TONES)] if found
                     else self.epic_tone[node.epic.key])
 
-    def days(self) -> tuple[DayRow | None, list[DayRow]]:
+    def days(self, now: tuple[int, int]) -> tuple[DayRow | None, list[DayRow]]:
         plan, today = self.plan, self.plan.today
-        missed = DayRow(day=today, today=False)
-        for s in plan.sessions:
-            if s.date < today and not s.done:
-                item = self.session_item(s, when=f'{s.date:%a} {s.date.day}')
-                (missed.focus if s.lane == 'focus' else missed.side).append(item)
+        late = [self.session_item(s, when=f'{s.date:%a} {s.date.day}') for s in plan.sessions
+                if s.date < today and not s.done]
+        missed = DayRow(day=today, today=False, row=1, track=[Block(height(0), item) for item in late])
         last = max((s.date for s in plan.sessions if s.date >= today), default=today)
         end = min(max(last, today + timedelta(days=LOOKAHEAD_DAYS - 1)), today + timedelta(days=MAX_DAYS - 1))
-        rows, day = [], today
-        missed.row = 2
-        next_row = 3 if (missed.focus or missed.side) else 2
+        rows, day, next_row = [], today, 2 if late else 1
         while day <= end:
-            row = DayRow(day=day, today=day == today, row=next_row)
-            next_row += 1
+            entries = []
             for s in plan.sessions:
                 if s.date == day:
                     item = self.session_item(s)
                     item.done = s.done
-                    (row.focus if s.lane == 'focus' else row.side).append(item)
+                    entries.append((slot_span(s.slot), item))
             for r, slot in plan.routines_on(day):
-                row.routine.append(Item(title=r.title, area=r.area, slot=slot_label(slot), routine=r.key,
-                                        pills=pills_for(slot, plan.routine_issues(r, day, slot)), done=day in r.done))
-            rows.append(row)
+                entries.append((slot_span(slot), Item(
+                    title=r.title, area=r.area, slot=slot_label(slot), routine=r.key, lane='routine',
+                    tone=AREA_TONE[r.area], pills=pills_for(plan.routine_issues(r, day, slot)), done=day in r.done)))
+            window = plan.schedule.visible(day) if plan.schedule else (0, 1440)
+            minute = now[0] * 60 + now[1] if day == today else None
+            rows.append(DayRow(day=day, today=day == today, row=next_row, track=build_track(entries, window, minute)))
+            next_row += 1
             day += timedelta(days=1)
-        return (missed if missed.focus or missed.side else None), rows
+        return (missed if late else None), rows
 
     @staticmethod
     def months(rows: list[DayRow]) -> list[dict]:
@@ -283,7 +325,8 @@ def _start(slot: str) -> tuple[int, int]:
 def render(services) -> str:
     plan = snapshot(services.config)
     b = Builder(plan)
-    missed, days = b.days()
+    clock = local_now(services.config)
+    missed, days = b.days((clock.hour, clock.minute))
     return _jinja.get_template('plan.html').render(
         plan=plan, missed=missed, days=days, months=b.months(days), modal=b.modal_data(), filters=b.filters(),
         AREA_TONE=AREA_TONE, OBJ_TONE=OBJECTIVE_TONES,

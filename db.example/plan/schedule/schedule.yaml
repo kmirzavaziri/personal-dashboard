@@ -1,5 +1,6 @@
 # schedule
 key: schedule
+offscreen: [sleep]
 claims:
 - name: work
   week: {mon-fri: [9-18]}

@@ -9,8 +9,12 @@ from plan.schedule import Entry, Issue, check_day
 from transactions.rules import Clock
 
 
+def local_now(config) -> datetime:
+    return Clock.load(config.db).local(datetime.now(timezone.utc))
+
+
 def today(config) -> date:
-    return Clock.load(config.db).local(datetime.now(timezone.utc)).date()
+    return local_now(config).date()
 
 
 def slug(text: str) -> str:
