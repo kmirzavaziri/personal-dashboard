@@ -677,13 +677,14 @@
   .plan-days.equal .plan-gap, .plan-track.is-list .plan-gap { height: 0; margin: 0; border: 0; overflow: hidden; }
   .plan-days.equal .plan-row, .plan-track.is-list .plan-row { height: auto; align-items: center; padding-block: 3px; }
   .plan-days.equal .plan-time { display: inline; }
-  .plan-now { position: absolute; left: -2.6rem; right: 0; top: calc(var(--at) * 100%); height: 0; z-index: 2; pointer-events: none;
+  .plan-now { position: absolute; left: -2.6rem; right: 0; top: calc(var(--at) * 100%); height: 0; z-index: 2; pointer-events: none; visibility: visible;
     border-top: 1px solid color-mix(in srgb, var(--c-red) 45%, transparent); }
   .plan-now::before { content: ""; position: absolute; left: -3px; top: -3.5px; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--c-red) 60%, transparent); }
   .plan-days .is-done, .plan-days .is-skipped { opacity: 0.35; }
   .plan-days .is-skipped .grow { font-style: italic; }
-  .plan-days:not(.show-done) .is-done, .plan-days:not(.show-done) .is-skipped, .plan-days .is-filtered { visibility: hidden; }
+  .plan-days:not(.show-done) .is-done, .plan-days:not(.show-done) .is-skipped, .plan-days .is-filtered { visibility: hidden; opacity: 1; }
   .plan-days.equal:not(.show-done) .is-done, .plan-days.equal:not(.show-done) .is-skipped, .plan-days.equal .is-filtered, .plan-track.is-list .is-filtered { display: none; }
+  .plan-days.equal:not(.show-done) :is(.is-done, .is-skipped):has(.plan-now), .plan-days.equal .is-filtered:has(.plan-now) { display: block; height: 0; padding: 0; border: 0; overflow: visible; visibility: hidden; }
   .card-pill.warn { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--c-amber) 15%, transparent); color: var(--c-amber); }
   .warn::before { content: ""; width: 0.7rem; height: 0.7rem; flex: none; background: currentColor;
     -webkit-mask: var(--icon-warn) center / contain no-repeat; mask: var(--icon-warn) center / contain no-repeat; }
